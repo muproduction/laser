@@ -64,36 +64,58 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#20232b}
 .aim{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;overflow:visible;pointer-events:none}
 .aim .o{stroke:#000;stroke-opacity:.55;stroke-width:8}.aim .i{stroke:#fff;stroke-width:4}
-.aim g{fill:none;transition:transform .12s;transform-origin:66px 66px}
-.lock .aim g{transform:scale(.74)}.lock .aim .i{stroke:#ffe100;stroke-width:6}
+.aim g{fill:none}
+#cross{transition:transform .12s;transform-origin:66px 66px}
+.lock #cross{transform:scale(.74)}.lock #cross .i{stroke:#ffe100;stroke-width:6}
+/* 남은 총알: 조준점 아래 8칸 */
+#bul path{stroke:#fff;stroke-width:9}#bul .k{stroke:#000;stroke-opacity:.5;stroke-width:14}
+#bul .off{stroke-opacity:.26}
+.low #bul .i:not(.off){animation:blink .5s steps(1) infinite}@keyframes blink{50%{stroke:#ff4d5e}}
+.loading #bul .i{stroke-opacity:.26;animation:fill .01s linear calc(var(--n)*.18s + .06s) forwards}@keyframes fill{to{stroke-opacity:1}}
 #beam{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
 #beam.on{animation:beam .16s linear}
 @keyframes beam{0%{opacity:1}100%{opacity:0}}
 #mark{position:absolute;left:0;right:0;top:calc(50% - 138px);text-align:center;font:400 46px/1 var(--big);pointer-events:none;opacity:0;text-shadow:0 2px 0 #000,0 0 12px rgb(0 0 0/.6)}
+#mark.head{color:#ffe100;font-size:58px;top:calc(50% - 148px)}
 #mark.on{animation:pop .75s ease-out}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.12)}30%,70%{opacity:1;transform:none}100%{opacity:0}}
 #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 0 22px #e0102a,inset 0 0 120px 30px #e0102a}
 #hurt.on{animation:hurt .6s ease-out}@keyframes hurt{0%{opacity:1}100%{opacity:0}}
-.bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;padding:10px 14px}
-#top{top:0;padding-top:calc(10px + var(--t));justify-content:space-between;background:linear-gradient(rgb(0 0 0/.55),transparent)}
-.team{--c:var(--blue);display:flex;flex-direction:column;gap:5px;min-width:0}
-.team.orange{--c:var(--orange)}
-.team b{font-size:15px;line-height:1.2;text-shadow:0 1px 3px #000}
-.hp{display:flex;gap:4px}
-.hp i{width:26px;height:16px;border-radius:4px;background:var(--c);border:2px solid #fff;transition:background .15s}
-.hp i.off{background:rgb(0 0 0/.45);border-color:rgb(255 255 255/.45)}
-#clock{font:400 30px/1 var(--big);text-shadow:0 1px 4px #000;font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
-.quit{min-width:64px;min-height:44px;border-radius:12px;background:rgb(0 0 0/.55);font-size:15px;font-weight:700;color:#fff;padding:0 12px}
-#bot{bottom:0;align-items:flex-end;justify-content:space-between;padding:60px 18px calc(22px + var(--b));background:linear-gradient(transparent,rgb(0 0 0/.6));pointer-events:none}
-#bot .team .hp i{width:34px;height:24px;border-radius:6px}
-.mine{display:flex;flex-direction:column;gap:14px}
-.gun{display:flex;align-items:center;gap:12px}
-#ammo{font:400 46px/1 var(--big);min-width:1.1em;text-shadow:0 1px 4px #000;font-variant-numeric:tabular-nums}
-#load{pointer-events:auto;min-height:52px;padding:0 18px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700}
-#fire{pointer-events:auto;flex:none;width:124px;height:124px;border-radius:50%;border:6px solid #fff;background:var(--me,var(--blue));color:var(--meink,#fff);font:400 34px var(--big);touch-action:none}
-#fire.hot{transform:scale(.93)}
-#play.orange{--me:var(--orange);--meink:var(--ink)}
-#tip{position:absolute;left:16px;right:16px;top:calc(84px + var(--t));text-align:center;pointer-events:none}
+/* 위는 상대 편, 아래는 내 편. 처음 화면처럼 마주 본다 */
+.side{--c:var(--blue);--t2:#fff;--off:rgb(0 0 0/.32);position:absolute;left:0;right:0;background:var(--c);color:var(--t2);display:flex;flex-direction:column}
+.side.orange{--c:var(--orange);--t2:var(--ink);--off:rgb(0 0 0/.28)}
+#opBox{top:0;border-bottom:5px solid #fff;padding:calc(10px + var(--t)) 12px 8px;gap:6px}
+#meBox{bottom:0;border-top:5px solid #fff;padding:54px 12px calc(12px + var(--b));gap:8px}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#meBox .row{min-height:0;justify-content:center;gap:10px}
+.side b{font:400 21px/1.2 var(--big)}
+.hp{display:flex;gap:5px}
+.hp i{flex:1;height:20px;border-radius:5px;background:#fff;transition:background .2s}
+#meHp i{height:26px;border-radius:6px}
+.hp i.off{background:var(--off)}
+.wins{display:inline-flex;gap:5px;margin-left:9px;vertical-align:-1px}
+.wins i{width:14px;height:14px;border-radius:50%;border:3px solid currentColor}.wins i.on{background:currentColor}
+#clock{position:absolute;left:50%;bottom:-43px;width:92px;height:80px;margin-left:-46px;border-radius:40px;border:5px solid #fff;background:var(--ink);color:#fff;display:grid;place-items:center;font:400 30px/1 var(--big);font-variant-numeric:tabular-nums}
+#clock.last{background:#e0102a}
+.quit{min-width:72px;min-height:44px;border-radius:12px;background:rgb(0 0 0/.28);color:inherit;font-size:16px;font-weight:700;padding:0 12px}.orange .quit{background:rgb(255 255 255/.34)}
+/* 장전: 아래 가운데 큰 버튼 */
+#load{position:absolute;left:50%;top:-49px;width:min(66vw,270px);height:92px;transform:translateX(-50%);border-radius:24px;border:5px solid #fff;background:var(--ink);color:#fff;font:400 40px/1 var(--big);overflow:hidden;touch-action:none;box-shadow:0 6px 0 rgb(0 0 0/.35)}
+#load:active{transform:translate(-50%,5px);box-shadow:0 1px 0 rgb(0 0 0/.35)}
+#load span{position:relative}
+#load::before{content:"";position:absolute;inset:0;background:var(--c);transform:scaleX(0);transform-origin:0 50%}
+.loading #load::before{transition:transform 1.5s linear;transform:none}
+.low #load{background:#fff;color:var(--ink);border-color:var(--ink);animation:call .5s ease-in-out infinite alternate}@keyframes call{to{transform:translateX(-50%) scale(1.06)}}
+#meBox.solo b{font-size:30px}
+#shots{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#shots i,#how i{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:8px solid #fff;box-shadow:0 0 0 5px var(--mine,var(--blue)),inset 0 0 0 5px var(--mine,var(--blue));animation:wave .42s ease-out forwards}
+@keyframes wave{0%{transform:scale(.35);opacity:1}60%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+#play.orange{--mine:var(--orange)}
+#how{position:absolute;inset:0;pointer-events:none}
+#how b{position:absolute;left:0;right:0;top:calc(50% + 112px);text-align:center;font:400 31px/1.22 var(--big);text-shadow:0 2px 0 #000,0 0 14px rgb(0 0 0/.75)}
+#how i{opacity:0;animation:wave 1.1s ease-out infinite;animation-duration:2.4s}
+#how i:nth-of-type(1){left:20%;top:31%}#how i:nth-of-type(2){left:80%;top:41%;animation-delay:.8s}#how i:nth-of-type(3){left:17%;top:63%;animation-delay:1.6s}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tip{position:absolute;left:16px;right:16px;top:calc(146px + var(--t));text-align:center;pointer-events:none}
 #tip span{display:inline-block;padding:8px 16px;border-radius:12px;background:var(--ink);font-weight:700}
 #over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgb(10 12 18/.62)}
 #over strong{font:400 clamp(60px,22vw,120px)/1 var(--big)}
@@ -102,8 +124,10 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #over .btn.plain{color:#fff}
 #over.blue{background:rgb(22 65 200/.9)}#over.orange{background:rgb(255 107 26/.93);color:var(--ink)}#over.orange .plain{color:var(--ink)}
 @media (max-height:640px){.ticket svg{width:100px;height:100px}h1{font-size:52px}.up{padding-bottom:40px}.down{padding-top:48px;gap:9px}.btn,.join input{min-height:52px}}
-@media (orientation:landscape) and (max-height:520px){#home{flex-direction:row}.up{flex:1;justify-content:center}.down{flex:1;border-top:0;border-left:6px solid #fff;justify-content:center;padding-top:20px}.down::before{display:none}.half{padding-left:28px;padding-right:28px}#fire{width:100px;height:100px}}
-@media (prefers-reduced-motion:reduce){.aim g{transition:none}#mark.on{animation-timing-function:steps(1)}#hurt{box-shadow:inset 0 0 0 22px #e0102a}}
+@media (orientation:landscape) and (max-height:520px){#home{flex-direction:row}.up{flex:1;justify-content:center}.down{flex:1;border-top:0;border-left:6px solid #fff;justify-content:center;padding-top:20px}.down::before{display:none}.half{padding-left:28px;padding-right:28px}}
+@media (max-height:640px){#load{height:78px;top:-42px;font-size:35px}#meBox{padding-top:46px}#how b{font-size:23px;top:calc(50% + 101px)}#how br{display:none}}
+@media (orientation:landscape) and (max-height:520px){#opBox{padding-top:8px;padding-bottom:4px;gap:4px}#opBox .hp i,#meHp i{height:12px}.row{min-height:40px}#meBox{padding:64px 12px 8px}#meBox .row{position:absolute;left:14px;top:18px}#meBox.solo b{font-size:24px}#load{top:5px;height:54px;font-size:30px;border-width:4px;border-radius:16px}#clock{height:56px;bottom:-30px;font-size:25px}#tip{top:108px}#mark,#mark.head{top:calc(50% - 104px);font-size:36px}#how b{top:calc(50% - 30px);left:auto;right:4%;width:34%;font-size:25px}#how br{display:inline}#how i:nth-of-type(2){left:70%;top:70%}}
+@media (prefers-reduced-motion:reduce){#cross{transition:none}.low #load,#how i{animation:none}#mark.on{animation-timing-function:steps(1)}#hurt{box-shadow:inset 0 0 0 22px #e0102a}}
 </style>
 </head>
 <body>
@@ -149,22 +173,23 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 
 <main class="page" id="play" hidden>
   <video id="cam" playsinline muted autoplay></video>
-  <svg id="beam" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true"><path id="ray" d="M88 100 50.2 50 49.8 50 78 100z" fill="#fff"/></svg>
-  <svg class="aim" viewBox="0 0 132 132" aria-hidden="true"><g><path class="o" d="M66 6v26M66 100v26M6 66h26M100 66h26"/><circle class="o" cx="66" cy="66" r="40"/><path class="i" d="M66 6v26M66 100v26M6 66h26M100 66h26"/><circle class="i" cx="66" cy="66" r="40"/></g><circle cx="66" cy="66" r="4" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+  <svg id="beam" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true"><path id="ray" d="M63 100 50.3 50 49.7 50 37 100z" fill="#fff"/></svg>
+  <svg class="aim" viewBox="0 0 132 132" aria-hidden="true"><g id="cross"><path class="o" d="M66 6v26M66 100v26M6 66h26M100 66h26"/><circle class="o" cx="66" cy="66" r="40"/><path class="i" d="M66 6v26M66 100v26M6 66h26M100 66h26"/><circle class="i" cx="66" cy="66" r="40"/></g><g id="bul"></g><circle cx="66" cy="66" r="4" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+  <div id="shots" aria-hidden="true"></div>
+  <div id="how" hidden><i></i><i></i><i></i><b>화면 아무 곳이나 <br>누르면 발사</b></div>
   <div id="mark" role="status"></div>
   <div id="hurt"></div>
-  <div class="bar" id="top">
-    <div class="team" id="opBox"><b id="opName">상대</b><div class="hp" id="opHp"></div></div>
+  <div class="side" id="opBox">
+    <div class="hp" id="opHp"></div>
+    <div class="row"><div><b id="opName">상대</b><span class="wins" id="opWins"></span></div><button class="quit" id="quit">나가기</button></div>
     <div id="clock"></div>
-    <button class="quit" id="quit">나가기</button>
   </div>
   <div id="tip"><span id="tipText" hidden></span></div>
-  <div class="bar" id="bot">
-    <div class="mine">
-      <div class="team" id="meBox"><b id="meName">나</b><div class="hp" id="meHp"></div></div>
-      <div class="gun"><span id="ammo" aria-label="남은 총알">8</span><button id="load">장전</button></div>
-    </div>
-    <button id="fire">발사</button>
+  <div class="side" id="meBox">
+    <button id="load"><span id="loadText">장전</span></button>
+    <div class="row"><div><b id="meName">나</b><span class="wins" id="meWins"></span></div></div>
+    <div class="hp" id="meHp"></div>
+    <span class="sr">남은 총알 <span id="ammo">8</span></span>
   </div>
   <div id="over" hidden><strong id="overBig"></strong><p id="overSay"></p><button class="btn" id="again" hidden>다시 하기</button><button class="btn plain" id="overQuit" hidden>나가기</button></div>
 </main>
@@ -202,14 +227,20 @@ const show = id => { for (const p of ['home', 'lobby', 'play']) $(p).hidden = p 
 const pop = (el, text) => { if (text !== undefined) el.textContent = text; el.classList.remove('on'); void el.getBoundingClientRect(); el.classList.add('on'); };
 let tipTimer; const tip = (t, ms = 1800) => { $('tipText').textContent = t; $('tipText').hidden = !t; clearTimeout(tipTimer); if (t && ms) tipTimer = setTimeout(() => $('tipText').hidden = true, ms); };
 const cells = (el, n) => { if (el.children.length !== HP) el.innerHTML = '<i></i>'.repeat(HP); [...el.children].forEach((c, i) => c.classList.toggle('off', i >= n)); el.setAttribute('aria-label', `체력 ${n}칸`); };
+const arc = (a, b) => { const p = d => { d *= Math.PI / 180; return (66 + 84 * Math.cos(d)).toFixed(1) + ' ' + (66 + 84 * Math.sin(d)).toFixed(1); }; return `M${p(a)}A84 84 0 0 0 ${p(b)}`; };
+$('bul').innerHTML = Array.from({length: CLIP}, (_, i) => { const a = 90 + CLIP * 7.6 - 1.6 - i * 15.2, d = arc(a, a - 12); return `<path class="k" d="${d}"/><path class="i" style="--n:${i}" d="${d}"/>`; }).join('');
+const dots = (el, n) => { el.innerHTML = solo ? '' : Array.from({length: goal}, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); el.setAttribute('aria-label', n + '승'); };
 function hud() {
   cells($('meHp'), hp); cells($('opHp'), opHp); $('ammo').textContent = loading ? '…' : ammo;
-  $('opBox').style.visibility = solo ? 'hidden' : '';
-  $('meName').textContent = solo ? `맞힌 횟수 ${score}` : `나 (${ko[team]}) ${wins[team]}승`;
-  $('meHp').hidden = solo; $('opName').textContent = `상대 (${ko[other[team]]}) ${wins[other[team]]}승`;
+  document.querySelectorAll('#bul .i').forEach((p, i) => p.classList.toggle('off', i >= ammo));
+  $('play').classList.toggle('loading', !!loading); $('play').classList.toggle('low', !loading && ammo <= 2); $('loadText').textContent = loading ? '장전 중' : '장전';
+  $('meName').textContent = solo ? `맞힌 횟수 ${score}` : '나'; $('opName').textContent = solo ? '혼자 연습' : '상대'; $('meBox').classList.toggle('solo', solo);
+  $('meHp').hidden = $('opHp').hidden = solo; dots($('meWins'), wins[team]); dots($('opWins'), wins[other[team]]);
 }
+const ripple = (x, y) => { const i = document.createElement('i'); i.style.left = x + 'px'; i.style.top = y + 'px'; i.onanimationend = () => i.remove(); $('shots').append(i); };
+let taught = 0; const teach = () => { $('how').hidden = taught >= 2; };   // 두 발 쏘면 안내를 치운다
 function setTeam(t) {
-  team = t; $('play').className = 'page ' + t; $('meBox').className = 'team ' + t; $('opBox').className = 'team ' + other[t];
+  team = t; $('play').className = 'page ' + t; $('meBox').className = 'side ' + t; $('opBox').className = 'side ' + other[t];
   $('ray').setAttribute('fill', t === 'blue' ? '#6f95ff' : '#ff9a4d'); $('myTeam').textContent = ko[t]; $('opTeam').textContent = ko[other[t]];
 }
 function lobby() {
@@ -234,7 +265,7 @@ function brain() {
   if (worker) return;
   worker = new Worker('detect.js', {type: 'module'});
   worker.onmessage = ({data}) => {
-    if (data.ready) { aiReady = true; if (phase === 'lobby') lobby(); if (solo) tip('사람을 겨누고 발사해 보세요', 3000); aimLoop(); return; }
+    if (data.ready) { aiReady = true; if (phase === 'lobby') lobby(); if (solo) tip('사람을 겨눠 보세요', 3000); aimLoop(); return; }
     if (data.id) { asks.get(data.id)?.(data.hit || null); asks.delete(data.id); return; }
     if (data.error) fail();
   };
@@ -258,26 +289,26 @@ async function aimLoop() {                            // 조준점이 상대 위
 }
 
 /* ---------- 쏘기 ---------- */
-async function fire() {
+async function fire(x = innerWidth / 2, y = innerHeight * .72) {
   sound(); const now = performance.now();
   if (phase !== 'play' || loading || now - lastShot < 350) return;
   if (!ammo) { sfx.empty(); return reload(); }
-  lastShot = now; ammo--; hud(); sfx.shot(); buzz(25); pop($('beam')); const r = round;
+  lastShot = now; ammo--; hud(); sfx.shot(); buzz(25); pop($('beam')); ripple(x, y); taught++; teach(); const r = round;
   if (room) room.send('shot', {r});
   if (!ammo) reload();
   const t = await look().catch(() => null);
   if (!t || phase !== 'play' || r !== round) return;
   if (t.close) return tip('너무 가까워요. 두 걸음 물러나세요');
   if (solo) { score += t.head ? 2 : 1; hud(); good(t.head); return; }
-  if (Date.now() < guardUntil) return pop($('mark'), '막힘');
+  if (Date.now() < guardUntil) { $('mark').classList.remove('head'); return pop($('mark'), '막힘'); }
   guardUntil = Date.now() + GUARD; good(t.head); room.sure('hit', {r, d: t.head ? 2 : 1});
 }
-const good = head => { sfx.hit(); buzz([30, 40, 30]); pop($('mark'), head ? '머리 명중' : '명중'); };
+const good = head => { sfx.hit(); buzz([30, 40, 30]); $('mark').classList.toggle('head', !!head); pop($('mark'), head ? '머리 명중' : '명중'); };
 function reload() {
   if (loading || ammo === CLIP || phase !== 'play') return;
-  loading = setTimeout(() => { loading = 0; ammo = CLIP; sfx.load(); $('load').textContent = '장전'; hud(); }, 1500); $('load').textContent = '장전 중'; hud();
+  loading = setTimeout(() => { loading = 0; ammo = CLIP; sfx.load(); hud(); }, 1500); hud();
 }
-const unload = () => { clearTimeout(loading); loading = 0; ammo = CLIP; $('load').textContent = '장전'; };
+const unload = () => { clearTimeout(loading); loading = 0; ammo = CLIP; };
 
 /* ---------- 판 진행: 방장 폰이 판을 정하고, 체력은 맞은 폰이 센다 ---------- */
 function overlay(big, say = '', color = '', buttons = false) {
@@ -289,15 +320,15 @@ function startRound(first) {
   const m = {r: round + 1, sec: first ? 8 : 5, goal, wins}; room.sure('start', m); begin(m);
 }
 function begin(m) {
-  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; hp = opHp = HP; guardUntil = 0; unload(); quitArm = 0;
+  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; hp = opHp = HP; guardUntil = 0; unload(); quitArm = 0; $('clock').classList.remove('last'); $('how').hidden = true;
   phase = 'count'; show('play'); hud(); tip(''); $('clock').textContent = ''; keepAwake(); aimLoop();
   let n = m.sec; const step = () => {
     if (n > 0) { overlay(String(n), n > 5 ? '서로 등지고 열 걸음 걸으세요' : `${round}번째 판. 먼저 ${goal}승하면 이겨요`); sfx.beep(); n--; return; }
-    clearInterval(countTimer); overlay(''); phase = 'play'; endAt = Date.now() + ROUND * 1000; sfx.go(); buzz(200); pop($('mark'), '시작');
+    clearInterval(countTimer); overlay(''); phase = 'play'; endAt = Date.now() + ROUND * 1000; sfx.go(); buzz(200); $('mark').classList.remove('head'); pop($('mark'), '시작'); teach();
   };
   step(); countTimer = setInterval(step, 1000);
 }
-function practice() { solo = true; phase = 'play'; score = 0; round = 1; unload(); setTeam('blue'); show('play'); overlay(''); $('clock').textContent = '연습'; hud(); keepAwake(); if (!aiReady) tip('사람 찾기를 받는 중이에요. 처음 한 번만 걸려요', 0); else tip('사람을 겨누고 발사해 보세요', 3000); aimLoop(); }
+function practice() { solo = true; phase = 'play'; score = 0; round = 1; unload(); setTeam('blue'); $('clock').classList.remove('last'); show('play'); overlay(''); $('clock').textContent = '연습'; hud(); keepAwake(); if (!aiReady) tip('사람 찾기를 받는 중이에요. 처음 한 번만 걸려요', 0); else tip('사람을 겨눠 보세요', 3000); teach(); aimLoop(); }
 function tookHit(m) {
   if (m.r !== round || phase !== 'play') return;
   hp = Math.max(0, hp - m.d); hud(); pop($('hurt')); sfx.hurt(); buzz(m.d > 1 ? [250, 60, 250] : 220); room.sure('hp', {r: round, hp});
@@ -319,7 +350,7 @@ function ended(m) {
 setInterval(() => {
   if (solo) return;
   if (phase === 'play') {
-    const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('clock').classList.toggle('last', left <= 10);
     if (!left && host) finish(hp === opHp ? null : hp > opHp ? team : other[team]);
   }
 }, 250);
@@ -387,9 +418,8 @@ $('solo').onclick = () => enter(null, false);
 $('go').onclick = () => startRound(true); $('again').onclick = () => startRound(true);
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => leave();
 $('share').onclick = async () => { const d = {title: '마주쏘기', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
-$('load').onclick = reload;
-$('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; $('fire').classList.add('hot'); fire(); });
-for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => $('fire').classList.remove('hot'));
+$('load').onpointerdown = reload; $('load').onclick = reload;
+$('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (e.code === 'Space' && phase === 'play') { e.preventDefault(); if (!e.repeat) fire(); } });
 setTeam('blue');
 
