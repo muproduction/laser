@@ -197,6 +197,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 <script type="module">
 import {Room} from './net.js';
 import qrcode from './vendor/qrcode.mjs';
+const app = window.LaserApp;                            // 안드로이드 앱 안에서만 있다 (android\ 폴더)
 const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 120, GUARD = 1000;
 const other = {blue: 'orange', orange: 'blue'}, ko = {blue: '파랑', orange: '주황'};
 let room, code, host = false, solo = false, team = 'blue', peer = null, peerSeen = 0, peerReady = false, netUp = false;
@@ -258,7 +259,13 @@ async function camera() {
   if (!navigator.mediaDevices?.getUserMedia) throw Error('no-camera');
   stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}});
   $('cam').srcObject = stream; await $('cam').play().catch(() => {}); camReady = true;
-  stream.getVideoTracks()[0].onended = () => { camReady = false; tip('카메라가 꺼졌어요. 새로고침해 주세요', 0); };
+  stream.getVideoTracks()[0].onended = () => { camReady = false; if (phase === 'lobby') lobby(); if (!document.hidden) setTimeout(revive, 400); };
+}
+let reviving = false;
+async function revive() {                              // 다른 앱에 다녀오거나 전화가 와서 카메라가 끊기면 다시 켠다
+  if (phase === 'home' || phase === 'opening' || stream?.active || reviving) return; reviving = true;
+  try { await camera(); tip(''); } catch { tip('카메라가 꺼졌어요. 나갔다가 다시 들어와 주세요', 0); } finally { reviving = false; }
+  if (phase === 'home') { stream?.getTracks().forEach(t => t.stop()); stream = null; camReady = false; } else if (phase === 'lobby') lobby();
 }
 const asks = new Map(); let askNo = 0, aiError = '';
 function brain() {
@@ -271,7 +278,7 @@ function brain() {
   };
   worker.onerror = fail;
 }
-function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 새로고침해 주세요.'; phase === 'play' ? tip(aiError, 0) : leave(aiError); }
+function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 ' + (app ? '앱을 껐다 켜 주세요.' : '새로고침해 주세요.'); phase === 'play' ? tip(aiError, 0) : leave(aiError); }
 async function look() {                               // 화면 가운데에 사람이 있나? 없으면 null
   const v = $('cam'), w = v.videoWidth, h = v.videoHeight; if (!aiReady || !w || v.readyState < 2) return null;
   const s = Math.min(w, h), o = {resizeWidth: 320, resizeHeight: 320}, cut = k => createImageBitmap(v, Math.round((w - s * k) / 2), Math.round((h - s * k) / 2), Math.round(s * k), Math.round(s * k), o);
@@ -393,22 +400,22 @@ async function enter(c, asHost) {
 }
 const link = () => location.origin + location.pathname + '#' + code;
 const say = t => { $('say').textContent = t; };
-const camHelp = e => e.name === 'NotAllowedError' ? '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
+const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 마주쏘기, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
   clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (peer) room.send('bye'); room.close(); } room = null; peer = null; peerReady = false; netUp = false; solo = false; phase = 'home';
-  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = null; wake?.release?.().catch(() => {}); wake = null;
+  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); unload(); overlay(''); tip(''); show('home'); say(why); untrap();
 }
 
 /* ---------- 휴대폰 다루기 ---------- */
-async function keepAwake() { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home') { keepAwake(); $('cam').play().catch(() => {}); beat(); } });
+async function keepAwake() { if (app) return app.game(true); try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); revive(); beat(); } });
 let trapped = false;                                   // 실수로 뒤로 가기를 해도 대결이 끊기지 않게 한다
-function trap() { if (!trapped) { trapped = true; history.pushState({game: 1}, ''); } }
+function trap() { if (!trapped && !app) { trapped = true; history.pushState({game: 1}, ''); } }
 function untrap() { if (trapped) { trapped = false; history.back(); } }
 addEventListener('popstate', () => { if (!trapped) return; history.pushState({game: 1}, ''); if (phase === 'lobby') return leave(); tip('나가려면 오른쪽 위 나가기를 누르세요'); });
 addEventListener('pagehide', () => { if (room && peer) room.send('bye'); });
-document.addEventListener('click', () => { if (phase !== 'home' && phase !== 'opening' && !$('play').hidden && !document.fullscreenElement) document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); });
+document.addEventListener('click', () => { if (!app && phase !== 'home' && phase !== 'opening' && !$('play').hidden && !document.fullscreenElement) document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); });
 document.addEventListener('contextmenu', e => { if (!$('play').hidden) e.preventDefault(); });
 const quit = () => { if (solo || phase === 'over' || Date.now() - quitArm < 2500) return leave(); quitArm = Date.now(); tip('한 번 더 누르면 나가요', 2500); };
 
@@ -417,14 +424,17 @@ $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.re
 $('solo').onclick = () => enter(null, false);
 $('go').onclick = () => startRound(true); $('again').onclick = () => startRound(true);
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => leave();
-$('share').onclick = async () => { const d = {title: '마주쏘기', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
+$('share').onclick = async () => { const d = {title: '마주쏘기', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;
 $('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (e.code === 'Space' && phase === 'play') { e.preventDefault(); if (!e.repeat) fire(); } });
 setTeam('blue');
 
+const invite = c => { if (phase !== 'home') return; $('code').value = c; say('초대받은 방이에요. 들어가기를 누르세요.'); };
+window.appInvite = invite;                             // 앱이 부른다: 초대 링크로 열렸을 때
+window.appBack = () => { if (phase === 'home' || phase === 'opening') return false; phase === 'lobby' ? leave() : quit(); return true; };   // 앱이 부른다: 폰의 뒤로 가기
 const invited = (location.hash.match(/^#(\d{6})$/) || [])[1];
-if (invited) { $('code').value = invited; say('초대받은 방이에요. 들어가기를 누르세요.'); }
+if (invited) invite(invited);
 if (/KAKAOTALK/i.test(navigator.userAgent)) { say('카카오톡 안에서는 카메라가 안 켜질 수 있어요. 크롬으로 열게요.'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
 </script>
 </body>
