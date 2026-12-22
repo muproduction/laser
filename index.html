@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- 마주쏘기: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
+<!-- 탕탕대결: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#1641c8">
 <meta name="robots" content="noindex">
-<title>마주쏘기</title>
+<title>탕탕대결</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231641c8' d='M0 0h32v16H0z'/%3E%3Cpath fill='%23ff6b1a' d='M0 16h32v16H0z'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
@@ -134,7 +134,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 
 <main class="page" id="home">
   <section class="half up">
-    <h1>마주<br>쏘기</h1>
+    <h1>탕탕<br>대결</h1>
     <p>카메라로 상대를 겨누고 쏘는 1:1 대결. 휴대폰 두 대만 있으면 돼요.</p>
   </section>
   <section class="half down">
@@ -400,7 +400,7 @@ async function enter(c, asHost) {
 }
 const link = () => location.origin + location.pathname + '#' + code;
 const say = t => { $('say').textContent = t; };
-const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 마주쏘기, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
+const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 탕탕대결, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
   clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (peer) room.send('bye'); room.close(); } room = null; peer = null; peerReady = false; netUp = false; solo = false; phase = 'home';
   stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
@@ -424,7 +424,7 @@ $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.re
 $('solo').onclick = () => enter(null, false);
 $('go').onclick = () => startRound(true); $('again').onclick = () => startRound(true);
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => leave();
-$('share').onclick = async () => { const d = {title: '마주쏘기', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
+$('share').onclick = async () => { const d = {title: '탕탕대결', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;
 $('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (e.code === 'Space' && phase === 'play') { e.preventDefault(); if (!e.repeat) fire(); } });
