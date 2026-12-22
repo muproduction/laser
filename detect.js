@@ -27,7 +27,26 @@ function centre(img) {
   }
   return best;
 }
-onmessage = ({data: {id, near, wide}}) => {
+// 옷 색을 숫자로 바꾼다(팀전용): 가슴과 다리에서 색 12칸, 밝기 4칸의 비율만 센다. 얼굴은 보지 않고 사진은 남기지 않는다.
+const paper = new OffscreenCanvas(320, 320), pen = paper.getContext('2d', {willReadFrequently: true});
+function clothes(img, box) {
+  const s = img.width; pen.drawImage(img, 0, 0);
+  const full = box.y > .02 && box.y + box.h > .98 ? Math.max(box.h, box.w * 2.6) : box.h;   // 다리가 잘렸으면 키를 어림한다
+  const part = (from, to) => {
+    const x0 = Math.max(0, Math.round((box.x + box.w * .32) * s)), x1 = Math.min(s, Math.round((box.x + box.w * .68) * s)), y0 = Math.max(0, Math.round((box.y + full * from) * s)), y1 = Math.min(s, Math.round((box.y + full * to) * s));
+    if (x1 - x0 < 3 || y1 - y0 < 4) return null;
+    const d = pen.getImageData(x0, y0, x1 - x0, y1 - y0).data, bin = new Array(16).fill(0); let sum = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, v = Math.max(r, g, b), c = v - Math.min(r, g, b), sat = v ? c / v : 0;
+      const k = Math.min(1, Math.max(0, (sat - .18) / .2)) * Math.min(1, Math.max(0, (v - .12) / .12));   // 색이 뚜렷한 정도
+      if (k) { const h = (v === r ? (g - b) / c + 6 : v === g ? (b - r) / c + 2 : (r - g) / c + 4) % 6 * 2, n = Math.floor(h), e = h - n; bin[n % 12] += k * (1 - e); bin[(n + 1) % 12] += k * e; }
+      const l = v * 3, m = Math.min(2, Math.floor(l)); bin[12 + m] += (1 - k) * (1 - l + m); bin[13 + m] += (1 - k) * (l - m); sum++;
+    }
+    return bin.map(x => Math.round(x / sum * 1000) / 1000);
+  };
+  return {top: part(.2, .46), leg: part(.56, .82)};
+}
+onmessage = ({data: {id, near, wide, sig}}) => {
   let hit = null;
   try {
     const a = centre(near);                       // 가운데를 2배로 당긴 화면: 먼 사람용
@@ -37,6 +56,7 @@ onmessage = ({data: {id, near, wide}}) => {
       const topSeen = box.y > .02, cut = box.y + box.h > .98, up = (.5 - box.y) / box.h;
       hit = {head: topSeen && box.h > box.w * .9 && up < (cut ? .22 : .17),  // 머리는 키의 위쪽 1/6쯤
              close: !!b && b.w > .55 && b.h > .96, score: box.score};
+      if (sig) hit.sig = clothes(b ? wide : near, box);
     }
   } catch (e) { postMessage({id, error: String(e && e.message || e)}); return; }
   finally { near.close(); wide.close(); }
