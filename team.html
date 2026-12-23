@@ -129,6 +129,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 @media (prefers-reduced-motion:reduce){#cross{transition:none}.low #load,#how i{animation:none}#mark.on{animation-timing-function:steps(1)}#hurt{box-shadow:inset 0 0 0 22px #e0102a}}
 
 /* 팀전에만 쓰는 모양 */
+#home{overflow:auto}
 h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;background:#fff;color:var(--blue);border-radius:8px;padding:7px 10px;margin-left:10px;vertical-align:middle}
 #name{min-height:60px;border:0;border-radius:14px;background:#fff;padding:0 16px;font-weight:700;font-size:19px;text-align:center;width:100%}
 #name::placeholder,.join input::placeholder{color:#5d6069;font-weight:500}
@@ -218,7 +219,7 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
 <script type="module">
 import {Room} from './net.js';
 import qrcode from './vendor/qrcode.mjs';
-const app = null, solo = false;
+const app = window.LaserApp, solo = false;                 // app은 안드로이드 앱 안에서만 있다
 const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 180, GUARD = 1000, MAX = 4;
 const other = {blue: 'orange', orange: 'blue'}, ko = {blue: '파랑', orange: '주황'};
 let room, code, host = false, me = '', netUp = false, players = [];             // players: 방장이 정한 명단 {id, n 이름, t 편}
@@ -315,8 +316,10 @@ function brain() {
   };
   worker.onerror = fail;
 }
-function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 ' + '새로고침해 주세요.'; phase === 'play' ? tip(aiError, 0) : leave(aiError); }
-async function look(sig) {
+function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 ' + (app ? '앱을 껐다 켜 주세요.' : '새로고침해 주세요.'); phase === 'play' ? tip(aiError, 0) : leave(aiError); }
+// 사람 찾기가 4초 안에 답하지 않으면 못 찾은 것으로 친다. 느린 폰에서 단추가 멈춘 채로 남지 않게 한다
+const look = sig => Promise.race([see(sig), new Promise(r => setTimeout(r, 4000, null))]);
+async function see(sig) {
   const v = $('cam'), w = v.videoWidth, h = v.videoHeight; if (!aiReady || !w || v.readyState < 2) return null;
   const s = Math.min(w, h), o = {resizeWidth: 320, resizeHeight: 320}, cut = k => createImageBitmap(v, Math.round((w - s * k) / 2), Math.round((h - s * k) / 2), Math.round(s * k), Math.round(s * k), o);
   const [near, wide] = await Promise.all([cut(.5), cut(1)]), id = ++askNo;
@@ -338,8 +341,8 @@ const next = () => { const i = players.findIndex(p => p.id === me); return playe
 function scan() { target = next(); if (!target) return; side = 'f'; half = null; phase = 'scan'; $('cam2').srcObject = stream; $('cam2').play().catch(() => {}); show('scan'); ask(); aimLoop(); }
 function ask(note) { $('scanBig').textContent = `${nm(target)}님의 ${side === 'f' ? '앞' : '뒷'}모습을 담으세요`; $('scanSay').textContent = note || (side === 'f' ? '머리부터 발까지 보이게, 세 걸음쯤 떨어져서 찍어요' : '뒤로 돌아 달라고 하세요'); }
 async function snap() {
-  if (snapping || phase !== 'scan') return; snapping = true; $('snap').disabled = true; sound(); const got = [];
-  for (let i = 0; i < 9 && got.length < 5; i++) { const t = await look(true).catch(() => null); if (t?.sig?.top && !t.close) got.push(t.sig); await new Promise(r => setTimeout(r, 120)); }
+  if (snapping || phase !== 'scan') return; snapping = true; $('snap').disabled = true; sound(); const got = [], until = performance.now() + 9000;
+  for (let i = 0; i < 9 && got.length < 5 && performance.now() < until; i++) { const t = await look(true).catch(() => null); if (t?.sig?.top && !t.close) got.push(t.sig); await new Promise(r => setTimeout(r, 120)); }
   snapping = false; $('snap').disabled = false; if (phase !== 'scan') return;
   if (got.length < 3) return ask('사람이 잘 안 보여요. 가운데에 맞추고 다시 눌러 주세요');
   const mean = k => { const a = got.map(g => g[k]).filter(Boolean); return a.length < 3 ? null : a[0].map((_, i) => Math.round(a.reduce((s, x) => s + x[i], 0) / a.length * 1000) / 1000); }, s = {top: mean('top'), leg: mean('leg')};
@@ -488,22 +491,22 @@ async function enter(c, asHost) {
 }
 const link = () => location.origin + location.pathname + '#' + code;
 const say = t => { $('say').textContent = t; };
-const camHelp = e => e.name === 'NotAllowedError' ? '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
+const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 탕탕대결, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
   clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (who(me)) room.send('bye'); room.close(); } room = null; players = []; cloth.clear(); mine.clear(); info.clear(); netUp = false; host = false; hostId = ''; phase = 'home';
-  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = $('cam2').srcObject = null; wake?.release?.().catch(() => {}); wake = null;
+  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = $('cam2').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); unload(); overlay(''); tip(''); show('home'); say(why); untrap();
 }
 
 /* ---------- 휴대폰 다루기 ---------- */
-async function keepAwake() { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
+async function keepAwake() { if (app) return app.game(true); try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); revive(); beat(); } });
 let trapped = false;
-function trap() { if (!trapped) { trapped = true; history.pushState({game: 1}, ''); } }
+function trap() { if (!trapped && !app) { trapped = true; history.pushState({game: 1}, ''); } }
 function untrap() { if (trapped) { trapped = false; history.back(); } }
 addEventListener('popstate', () => { if (!trapped) return; history.pushState({game: 1}, ''); if (phase === 'scan') return toLobby(); if (phase === 'lobby') return leave(); tip('나가려면 오른쪽 위 나가기를 누르세요'); });
 addEventListener('pagehide', () => { if (room && who(me)) room.send('bye'); });
-document.addEventListener('click', () => { if (!$('play').hidden && !document.fullscreenElement) document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); });
+document.addEventListener('click', () => { if (!app && !$('play').hidden && !document.fullscreenElement) document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); });
 document.addEventListener('contextmenu', e => { if (!$('play').hidden) e.preventDefault(); });
 const quit = () => { if (phase === 'over' || Date.now() - quitArm < 2500) return leave(); quitArm = Date.now(); tip('한 번 더 누르면 나가요', 2500); };
 
@@ -511,11 +514,14 @@ $('make').onclick = () => enter(String(100000 + crypto.getRandomValues(new Uint3
 $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { say('방 번호 6자리를 넣어 주세요.'); return $('code').focus(); } $('code').blur(); enter(c, false); };
 $('go').onclick = $('again').onclick = () => startRound(true); $('memo').onclick = scan; $('snap').onclick = snap; $('scanBack').onclick = toLobby;
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => { if (!host) return leave(); all('back', {}); toLobby(); };
-$('share').onclick = async () => { const d = {title: '탕탕대결 팀전', text: '팀전 한판 하자! 방 번호 ' + code, url: link()}; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
+$('share').onclick = async () => { const d = {title: '탕탕대결 팀전', text: '팀전 한판 하자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;
 $('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
 const invited = (location.hash.match(/^#(\d{6})$/) || [])[1];
-if (invited) { $('code').value = invited; say('초대받은 방이에요. 이름을 넣고 들어가기를 누르세요.'); }
+const invite = c => { if (phase !== 'home') return; $('code').value = c; say('초대받은 방이에요. 이름을 넣고 들어가기를 누르세요.'); };
+window.appInvite = invite;                             // 앱이 부른다: 초대 링크로 열렸을 때
+window.appBack = () => { if (phase === 'opening') return false; if (phase === 'home') location.href = './'; else if (phase === 'scan') toLobby(); else if (phase === 'lobby') leave(); else quit(); return true; };   // 앱이 부른다: 폰의 뒤로 가기
+if (invited) invite(invited);
 if (/KAKAOTALK/i.test(navigator.userAgent)) { say('카카오톡 안에서는 카메라가 안 켜질 수 있어요. 크롬으로 열게요.'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
 </script>
 </body>
