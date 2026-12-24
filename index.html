@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- 탕탕대결: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
+<!-- 빵야: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#1641c8">
 <meta name="robots" content="noindex">
-<title>탕탕대결</title>
+<title>빵야</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231641c8' d='M0 0h32v16H0z'/%3E%3Cpath fill='%23ff6b1a' d='M0 16h32v16H0z'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
@@ -27,7 +27,7 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 .up{flex:1 1 44%;background:var(--blue);color:#fff;justify-content:flex-end;padding-top:calc(24px + var(--t));padding-bottom:44px;min-height:0}
 .down{flex:0 0 auto;background:var(--orange);padding-top:56px;padding-bottom:calc(24px + var(--b));gap:12px;position:relative;border-top:6px solid var(--line)}
 .down::before{content:"";position:absolute;left:50%;top:-41px;width:76px;height:76px;margin-left:-38px;border-radius:50%;background:linear-gradient(var(--blue) 50%,var(--orange) 50%);border:6px solid var(--line)}
-h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
+h1{font:400 clamp(84px,31vw,136px)/.95 var(--big);letter-spacing:-.02em}
 .up p{margin-top:14px;max-width:19em;font-size:17px}
 .btn{min-height:60px;padding:0 22px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:19px;width:100%}
 .btn:active{transform:translateY(2px)}
@@ -125,7 +125,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #over .btn.plain{color:#fff}
 #over.blue{background:rgb(22 65 200/.9)}#over.orange{background:rgb(255 107 26/.93);color:var(--ink)}#over.orange .plain{color:var(--ink)}
 @media (max-height:640px){.ticket svg{width:100px;height:100px}h1{font-size:52px}.up{padding-bottom:40px}.down{padding-top:48px;gap:9px}.btn,.join input{min-height:52px}}
-@media (max-height:790px){h1{font-size:clamp(52px,19vw,76px)}h1 br{display:none}}   /* 낮은 화면은 제목을 한 줄로 */
+@media (max-height:790px){h1{font-size:clamp(64px,22vw,88px)}}@media (max-height:640px){h1{font-size:62px}}
 /* 놀이 고르기: 1:1과 팀전. 고른 쪽은 하얗게 채운다 */
 .modes{display:flex;gap:10px;margin-top:20px}
 .mode{flex:1 1 0;display:flex;flex-direction:column;align-items:center;padding:12px 6px 10px;border-radius:16px;border:3px solid #fff;color:#fff;text-decoration:none;line-height:1.3}
@@ -144,7 +144,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 
 <main class="page" id="home">
   <section class="half up">
-    <h1>탕탕<br>대결</h1>
+    <h1>빵야</h1>
     <p>카메라로 상대를 겨누고 쏘세요.</p>
     <nav class="modes" aria-label="놀이 고르기"><span class="mode" aria-current="page"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M16 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="24" cy="9" r="6"/><path class="m2" d="M48 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="56" cy="9" r="6"/></svg><b>1:1 대결</b><span>폰 2대</span></span><a class="mode" id="toTeam" href="team.html"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M18 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="26" cy="9" r="6"/><path class="m1" d="M4 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="12" cy="9" r="6"/><path class="m2" d="M46 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="54" cy="9" r="6"/><path class="m2" d="M60 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="68" cy="9" r="6"/></svg><b>팀전</b><span>2대2부터 5대5</span></a></nav>
   </section>
@@ -412,7 +412,7 @@ async function enter(c, asHost) {
 }
 const link = () => location.origin + location.pathname + '#' + code;
 const say = t => { $('say').textContent = t; };
-const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 탕탕대결, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
+const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 빵야, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
   clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (peer) room.send('bye'); room.close(); } room = null; peer = null; peerReady = false; netUp = false; solo = false; phase = 'home';
   stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
@@ -436,7 +436,7 @@ $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.re
 $('solo').onclick = () => enter(null, false);
 $('go').onclick = () => startRound(true); $('again').onclick = () => startRound(true);
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => leave();
-$('share').onclick = async () => { const d = {title: '탕탕대결', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
+$('share').onclick = async () => { const d = {title: '빵야', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;
 $('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (e.code === 'Space' && phase === 'play') { e.preventDefault(); if (!e.repeat) fire(); } });
