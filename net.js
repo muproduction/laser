@@ -9,6 +9,19 @@ const pack = (h, body) => cat([h], size(body.length), body);
 const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 
+// 밖에서 온 값은 그대로 믿지 않는다. 방 번호를 아는 사람이 엉뚱한 값을 보내도 게임이 망가지지 않게, 아는 신호이고 값의 모양이 맞을 때만 넘긴다
+const none = v => v === undefined, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, id = v => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v), text = (v, n) => typeof v === 'string' && v.length <= n;
+const side = v => v === 'blue' || v === 'orange', turn = m => int(m.r, 0, 9999), score = w => !!w && int(w.blue, 0, 3) && int(w.orange, 0, 3);
+const crew = p => Array.isArray(p) && p.length <= 10 && p.every(x => x && id(x.id) && text(x.n, 12) && side(x.t));
+const nums = a => Array.isArray(a) && a.length === 19 && a.every(Number.isFinite), look = s => !!s && nums(s.top) && (s.leg == null || nums(s.leg));
+const FINE = new Map(Object.entries({
+  join: m => none(m.n) || text(m.n, 40), welcome: () => true, full: () => true, bye: () => true, back: () => true, shot: () => true,
+  no: m => text(m.why, 80), list: m => crew(m.p), dir: m => Number.isFinite(m.h), cloth: m => id(m.who) && !!m.v && look(m.v.f) && look(m.v.b),
+  st: m => turn(m) && (none(m.hp) || int(m.hp, 0, 4)) && (none(m.has) || Array.isArray(m.has) && m.has.length <= 40 && m.has.every(id)),
+  start: m => turn(m) && int(m.sec, 1, 15) && int(m.goal, 1, 3) && score(m.wins) && (none(m.players) || crew(m.players)),
+  hit: m => turn(m) && int(m.d, 1, 2), hp: m => turn(m) && int(m.hp, 0, 4) && (none(m.who) || id(m.who)), end: m => turn(m) && (m.w === null || side(m.w)) && score(m.wins)
+}));
+
 class Relay {
   constructor(url, topic, got, changed) { Object.assign(this, {url, topic, got, changed, up: false, wait: 800}); this.open(); }
   open() {
@@ -53,8 +66,10 @@ export class Room {
   get up() { return this.relays.some(r => r.up); }
   async got(d) {
     let m; try { m = JSON.parse(dec.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: d.slice(0, 12)}, this.key, d.slice(12)))); } catch { return; }
+    if (!m || !id(m.f) || !text(m.i, 20)) return;
     if (m.f === this.me || (m.to && m.to !== this.me)) return;
     if (m.t === 'ack') { this.waiting.delete(m.a); return; }
+    if (!FINE.get(m.t)?.(m)) return;
     if (m.sure) this.put({i: rnd(), f: this.me, to: m.f, t: 'ack', a: m.i});
     if (this.seen.has(m.i)) return;                 // 두 서버로 같은 신호가 오면 한 번만 쓴다
     this.seen.add(m.i); if (this.seen.size > 600) this.seen.delete(this.seen.values().next().value);

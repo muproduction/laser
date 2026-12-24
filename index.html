@@ -391,7 +391,7 @@ function got(m) {
   else if (m.t === 'shot') { if (phase === 'play') sfx.far(); }
   else if (m.t === 'hit') tookHit(m);
   else if (m.t === 'hp') { if (m.r !== round) return; opHp = Math.min(opHp, m.hp); hud(); if (host && !m.hp) finish(team); }
-  else if (m.t === 'end') ended(m);
+  else if (m.t === 'end') { if (!host) ended(m); }
   else if (m.t === 'bye') { peer = null; peerReady = false; if (host) { toLobby(); $('lobTitle').textContent = '친구가 나갔어요'; } else leave('방장이 나갔어요.'); }
 }
 const beat = () => { if (!room) return; if (peer) room.send('st', {hp, r: round, ready: aiReady && camReady}); else if (!host) room.send('join'); };
@@ -402,7 +402,7 @@ setInterval(() => {
 function toLobby() { clearTimeout(nextTimer); clearInterval(countTimer); phase = 'lobby'; overlay(''); tip(''); show('lobby'); lobby(); }
 
 async function enter(c, asHost) {
-  sound(); if (phase !== 'home') return; phase = 'opening'; say('카메라를 켜는 중이에요. 허용을 눌러 주세요.');
+  sound(); if (phase !== 'home') return; phase = 'opening'; say('사람을 찾으려면 카메라가 꼭 필요해요. 화면은 저장하거나 보내지 않아요. 허용을 눌러 주세요.');
   try { await camera(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
   brain(); if (c === null) { say(''); trap(); return practice(); }
   host = asHost; code = c; round = 0; hp = opHp = HP; wins = {blue: 0, orange: 0}; setTeam(asHost ? 'blue' : 'orange'); phase = 'lobby'; say(''); trap();

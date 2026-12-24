@@ -465,20 +465,21 @@ function got(m) {
   }
   if (m.t === 'no' && !host && !players.length) return leave(m.why);
   if (m.t === 'list' && !host) {
+    if (hostId && m.f !== hostId) return;               // 명단, 시작, 승패, 되돌리기는 방장 것만 받는다
     if (!m.p.some(p => p.id === me)) { if (players.length) leave('방에서 빠졌어요. 다시 들어와 주세요.'); return; }
     if (!players.length) sfx.beep(); hostId = m.f; info.set(m.f, {...info.get(m.f), at: now}); if (!busy()) { players = m.p; if (phase === 'scan' && target !== next()) scan(); lobby(); } return;
   }
   if (!who(m.f)) return;
   const i = info.get(m.f) || {}; info.set(m.f, {...i, at: now});
-  if (m.t === 'st') { info.set(m.f, {at: now, h: i.h, ready: m.ready, has: m.has, name: m.n}); if (m.r === round && m.hp !== undefined && busy()) setHp(m.f, m.hp); for (const id of mine) if (who(id) && !m.has.includes(id)) room.sure('cloth', {to: m.f, who: id, v: cloth.get(id)}); if (!busy()) lobby(); }
+  if (m.t === 'st') { info.set(m.f, {at: now, h: i.h, ready: m.ready, has: m.has || [], name: m.n}); if (m.r === round && m.hp !== undefined && busy()) setHp(m.f, m.hp); for (const id of mine) if (who(id) && !(m.has || []).includes(id)) room.sure('cloth', {to: m.f, who: id, v: cloth.get(id)}); if (!busy()) lobby(); }
   else if (m.t === 'dir') info.get(m.f).h = m.h;
   else if (m.t === 'cloth') { cloth.set(m.who, m.v); mine.delete(m.who); if (!busy()) lobby(); beat(); }
-  else if (m.t === 'start') { if (!host && m.r > round) begin(m); }
+  else if (m.t === 'start') { if (m.f === hostId && m.players && m.r > round) begin(m); }
   else if (m.t === 'shot') { if (phase === 'play') sfx.far(); }
   else if (m.t === 'hit') tookHit(m);
-  else if (m.t === 'hp') { if (m.r === round) { setHp(m.who, m.hp); if (m.who === me && !hp[me] && phase === 'play') { phase = 'down'; overlay('쓰러짐', '연결이 오래 끊겼어요'); } } }
-  else if (m.t === 'end') ended(m);
-  else if (m.t === 'back') { if (!host) toLobby(); }
+  else if (m.t === 'hp') { if (m.r === round && (m.who === m.f || m.f === hostId)) { setHp(m.who, m.hp); if (m.who === me && !hp[me] && phase === 'play') { phase = 'down'; overlay('쓰러짐', '연결이 오래 끊겼어요'); } } }
+  else if (m.t === 'end') { if (m.f === hostId) ended(m); }
+  else if (m.t === 'back') { if (m.f === hostId) toLobby(); }
   else if (m.t === 'bye') gone(m.f);
 }
 let hostId = '';
@@ -516,7 +517,7 @@ function lobby() {
 let myName = '';
 async function enter(c, asHost) {
   sound(); if (phase !== 'home') return; myName = $('name').value.trim().slice(0, 6); if (!myName) { say('이름을 먼저 넣어 주세요.'); return $('name').focus(); }
-  phase = 'opening'; say('카메라를 켜는 중이에요. 허용을 눌러 주세요.');
+  phase = 'opening'; say('사람을 찾으려면 카메라가 꼭 필요해요. 화면은 저장하거나 보내지 않아요. 허용을 눌러 주세요.');
   try { await camera(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
   brain(); host = asHost; code = c; round = 0; hp = {}; players = []; cloth.clear(); mine.clear(); info.clear(); wins = {blue: 0, orange: 0}; hostId = ''; phase = 'lobby'; say(''); trap();
   $('roomNo').textContent = code.slice(0, 3) + ' ' + code.slice(3); const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
