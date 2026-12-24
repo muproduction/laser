@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 탕탕대결 팀전 시험판: 2~4명이 두 편으로 싸운다. 누가 맞았는지는 시작 전에 기억한 옷 색으로 가리고, 애매하면 서로 마주 보는지로 한 번 더 가린다. detect.js, net.js를 1:1과 함께 쓴다. -->
+<!-- 탕탕대결 팀전: 2~10명이 두 편으로 싸운다. 누가 맞았는지는 시작 전에 기억한 옷 색으로 가리고, 애매하면 서로 마주 보는지로 한 번 더 가린다. detect.js, net.js를 1:1과 함께 쓴다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -123,6 +123,15 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #over .btn.plain{color:#fff}
 #over.blue{background:rgb(22 65 200/.9)}#over.orange{background:rgb(255 107 26/.93);color:var(--ink)}#over.orange .plain{color:var(--ink)}
 @media (max-height:640px){.ticket svg{width:100px;height:100px}h1{font-size:52px}.up{padding-bottom:40px}.down{padding-top:48px;gap:9px}.btn,.join input{min-height:52px}}
+@media (max-height:790px){h1{font-size:clamp(52px,19vw,76px)}h1 br{display:none}}   /* 낮은 화면은 제목을 한 줄로 */
+/* 놀이 고르기: 1:1과 팀전. 고른 쪽은 하얗게 채운다 */
+.modes{display:flex;gap:10px;margin-top:20px}
+.mode{flex:1 1 0;display:flex;flex-direction:column;align-items:center;padding:12px 6px 10px;border-radius:16px;border:3px solid #fff;color:#fff;text-decoration:none;line-height:1.3}
+.mode svg{height:38px;margin-bottom:6px}.mode b{font-size:18px}.mode span{font-size:14px}
+.mode path,.mode circle{fill:#fff;stroke:var(--blue);stroke-width:2}
+.mode[aria-current]{background:#fff;color:var(--ink)}.mode[aria-current] path,.mode[aria-current] circle{stroke:#fff}.mode[aria-current] .m1{fill:var(--blue)}.mode[aria-current] .m2{fill:var(--orange)}
+.mode:not([aria-current]):active{transform:translateY(2px)}
+@media (max-height:640px){.say:empty{display:none}#name{min-height:52px}.modes{margin-top:12px}.mode{padding:8px 6px 7px}.mode svg{height:28px;margin-bottom:3px}.mode b{font-size:16px}.up p{margin-top:8px;font-size:16px}}
 @media (orientation:landscape) and (max-height:520px){#home{flex-direction:row}.up{flex:1;justify-content:center}.down{flex:1;border-top:0;border-left:6px solid #fff;justify-content:center;padding-top:20px}.down::before{display:none}.half{padding-left:28px;padding-right:28px}}
 @media (max-height:640px){#load{height:78px;top:-42px;font-size:35px}#meBox{padding-top:46px}#how b{font-size:23px;top:calc(50% + 101px)}#how br{display:none}}
 @media (orientation:landscape) and (max-height:520px){#opBox{padding-top:8px;padding-bottom:4px;gap:4px}#opBox .hp i,#meHp i{height:12px}.row{min-height:40px}#meBox{padding:64px 12px 8px}#meBox .row{position:absolute;left:14px;top:18px}#meBox.solo b{font-size:24px}#load{top:5px;height:54px;font-size:30px;border-width:4px;border-radius:16px}#clock{height:56px;bottom:-30px;font-size:25px}#tip{top:108px}#mark,#mark.head{top:calc(50% - 104px);font-size:36px}#how b{top:calc(50% - 30px);left:auto;right:4%;width:34%;font-size:25px}#how br{display:inline}#how i:nth-of-type(2){left:70%;top:70%}}
@@ -130,7 +139,6 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 
 /* 팀전에만 쓰는 모양 */
 #home{overflow:auto}
-h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;background:#fff;color:var(--blue);border-radius:8px;padding:7px 10px;margin-left:10px;vertical-align:middle}
 #name{min-height:60px;border:0;border-radius:14px;background:#fff;padding:0 16px;font-weight:700;font-size:19px;text-align:center;width:100%}
 #name::placeholder,.join input::placeholder{color:#5d6069;font-weight:500}
 #lobby,#lobby.guest{background:var(--ink);color:#fff}
@@ -148,6 +156,14 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
 .mini .hp{gap:3px}.mini .hp i{flex:none;width:12px;height:13px;border-radius:3px}
 .mini.dead{opacity:.5}.mini.dead em{text-decoration:line-through}
 #mates .mini{flex-direction:row;align-items:center}
+/* 다섯 명이 넘으면: 명단은 두 줄로, 체력은 한 줄에 다섯 명까지 작게 */
+.people.many{grid-template-columns:1fr 1fr}.people.many button{min-height:52px;padding:6px 12px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:1.35}.people.many span{font-size:14px}
+#foeLeft{display:none}.many #foeLeft{display:block;font-size:17px}
+.many #opBox .row{flex-wrap:wrap;gap:6px 0}.many .foes{order:1;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.many #clock{top:calc(10px + var(--t));bottom:auto;height:44px;width:84px;margin-left:-42px;border:0;font-size:26px}
+.many #meBox .row{flex-wrap:wrap;gap:6px}.many .mates{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.many #mates .mini{flex-direction:column;align-items:stretch}
+.many .mini{gap:3px;font-size:14px}.many .mini em{max-width:100%}.many .mini .hp{gap:2px}.many .mini .hp i{flex:1;width:auto;height:9px}
+@media (max-height:640px){.many .mates{display:none}}
 #mark{font-size:38px}#mark.head{font-size:44px}
 /* 옷 기억하기 */
 #scan{background:#000;color:#fff}
@@ -162,13 +178,14 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
 <body>
 
 <main class="page" id="home">
-  <section class="half up"><h1>탕탕<br>대결<small>팀전 시험판</small></h1><p>2대2로 편을 나눠 겨뤄요. 옷 색으로 누가 맞았는지 알아내요.</p></section>
+  <section class="half up"><h1>탕탕<br>대결</h1><p>시작 전에 서로 찍어 두면 폰이 누구인지 알아봐요. 옷은 아무 색이나 괜찮아요.</p>
+    <nav class="modes" aria-label="놀이 고르기"><a class="mode" href="./"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M16 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="24" cy="9" r="6"/><path class="m2" d="M48 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="56" cy="9" r="6"/></svg><b>1:1 대결</b><span>폰 2대</span></a><span class="mode" aria-current="page"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M18 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="26" cy="9" r="6"/><path class="m1" d="M4 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="12" cy="9" r="6"/><path class="m2" d="M46 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="54" cy="9" r="6"/><path class="m2" d="M60 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="68" cy="9" r="6"/></svg><b>팀전</b><span>2대2부터 5대5</span></span></nav></section>
   <section class="half down">
     <input id="name" maxlength="6" autocomplete="off" placeholder="내 이름 (6자까지)" aria-label="내 이름">
     <button class="btn dark" id="make">방 만들기</button>
     <form class="join" id="joinForm"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn">들어가기</button></form>
     <p class="say" id="say" role="status"></p>
-    <a class="pri" href="./">1:1 대결로 가기</a>
+    <a class="pri" href="privacy.html">개인정보 안내</a>
   </section>
 </main>
 
@@ -178,8 +195,10 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
     <div class="ticket" id="ticket"><div id="qr"></div><div><span>방 번호</span><b id="roomNo"></b><span>친구 폰 카메라로 찍으면 바로 들어와요</span></div></div>
     <button class="btn" id="share">링크 보내기</button>
     <ul class="people" id="people"></ul>
+    <p class="safe">파랑과 주황은 화면에 보이는 편 이름이에요. 옷은 입고 온 그대로면 돼요.</p>
     <p class="safe" id="hint"></p>
     <p id="warn" hidden></p>
+    <button class="btn" id="group" hidden>비슷한 옷끼리 편 나누기</button>
     <button class="btn" id="memo" hidden></button>
     <fieldset class="pick" id="pick" aria-label="몇 판 할까요"><label><input type="radio" name="goal" value="1"><span>1판</span></label><label><input type="radio" name="goal" value="2" checked><span>3판 2승</span></label><label><input type="radio" name="goal" value="3"><span>5판 3승</span></label></fieldset>
     <button class="btn" id="go" disabled>대결 시작</button>
@@ -203,7 +222,7 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
   <div id="mark" role="status"></div>
   <div id="hurt"></div>
   <div class="side" id="opBox">
-        <div class="row"><div class="foes" id="foes"></div><button class="quit" id="quit">나가기</button></div>
+        <div class="row"><b id="foeLeft"></b><div class="foes" id="foes"></div><button class="quit" id="quit">나가기</button></div>
     <div id="clock"></div>
   </div>
   <div id="tip"><span id="tipText" hidden></span></div>
@@ -220,7 +239,7 @@ h1 small{display:inline-block;font:700 17px/1 var(--body);letter-spacing:0;backg
 import {Room} from './net.js';
 import qrcode from './vendor/qrcode.mjs';
 const app = window.LaserApp, solo = false;                 // app은 안드로이드 앱 안에서만 있다
-const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 180, GUARD = 1000, MAX = 4;
+const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 180, GUARD = 1000, MAX = 10;
 const other = {blue: 'orange', orange: 'blue'}, ko = {blue: '파랑', orange: '주황'};
 let room, code, host = false, me = '', netUp = false, players = [];             // players: 방장이 정한 명단 {id, n 이름, t 편}
 const cloth = new Map(), mine = new Set(), info = new Map();                    // 옷 숫자, 내가 기억시킨 사람, 각 폰의 마지막 소식
@@ -259,7 +278,7 @@ function minis(el, list) {
   el.replaceChildren(...list.map(p => { const d = document.createElement('div'), e = document.createElement('em'), h = document.createElement('div'); d.className = 'mini' + (hp[p.id] ? '' : ' dead'); d.dataset.id = p.id; e.textContent = p.n; h.className = 'hp'; cells(h, hp[p.id] ?? 0); d.append(e, h); return d; }));
 }
 function hud() {
-  const t = myTeam(); $('play').className = 'page ' + t; $('meBox').className = 'side ' + t; $('opBox').className = 'side ' + other[t]; $('ray').setAttribute('fill', t === 'blue' ? '#6f95ff' : '#ff9a4d');
+  const t = myTeam(); $('play').className = 'page ' + t + (players.length > 4 ? ' many' : ''); $('foeLeft').textContent = `남은 상대 ${alive(other[t])}명`; $('meBox').className = 'side ' + t; $('opBox').className = 'side ' + other[t]; $('ray').setAttribute('fill', t === 'blue' ? '#6f95ff' : '#ff9a4d');
   cells($('meHp'), hp[me] ?? 0); minis($('foes'), players.filter(p => p.t !== t)); minis($('mates'), players.filter(p => p.t === t && p.id !== me));
   $('meName').textContent = nm(me); $('ammo').textContent = loading ? '…' : ammo;
   document.querySelectorAll('#bul .i').forEach((p, i) => p.classList.toggle('off', i >= ammo));
@@ -269,21 +288,35 @@ const ripple = (x, y) => { const i = document.createElement('i'); i.style.left =
 let taught = 0; const teach = () => { $('how').hidden = taught >= 2; };
 
 /* ---------- 옷으로 사람 가리기 ---------- */
-const blur = b => b.map((x, i) => i < 12 ? .5 * x + .25 * b[(i + 11) % 12] + .25 * b[(i + 1) % 12] : .6 * x + .2 * (i > 12 ? b[i - 1] : x) + .2 * (i < 15 ? b[i + 1] : x));   // 조명이 조금 달라도 같은 색으로 보게 번지게 한다
+const blur = c => c.slice(0, 16).map((x, i, b) => i < 12 ? .5 * x + .25 * b[(i + 11) % 12] + .25 * b[(i + 1) % 12] : .6 * x + .2 * (i > 12 ? b[i - 1] : x) + .2 * (i < 15 ? b[i + 1] : x));   // 조명이 조금 달라도 같은 색으로 보게 번지게 한다
 const near2 = (a, b) => { const x = blur(a), y = blur(b); return x.reduce((s, v, i) => s + Math.sqrt(v * y[i]), 0); };
-function same(a, b) {                                  // 두 옷이 얼마나 비슷한가 0~1
-  if (!a?.top || !b?.top) return 0; const t = near2(a.top, b.top); return a.leg && b.leg ? t * .65 + near2(a.leg, b.leg) * .35 : t;
+const sq = x => x * x, lit = v => Math.log(v + .04);
+// 두 옷이 얼마나 다른가. 0이면 같은 옷이다. 그늘이나 노란 조명은 윗옷과 바지에 똑같이 영향을 주므로, 둘이 함께 바뀐 만큼은 너그럽게 본다. 숫자는 _test/wear-score.mjs로 재서 정했다
+function gap(a, b) {
+  if (!a?.top || !b?.top) return 99;
+  const t = [16, 17].map(i => a.top[i] - b.top[i]), v = lit(a.top[18]) - lit(b.top[18]), h = 1 - near2(a.top, b.top), E = .08, C = .1, L = .18, X = .7;
+  if (!a.leg || !b.leg) return (sq(t[0]) + sq(t[1])) / (E * E + C * C) + v * v / (L * L + X * X) + h / .12;
+  const l = [16, 17].map(i => a.leg[i] - b.leg[i]), w = lit(a.leg[18]) - lit(b.leg[18]), two = (x, y, s, k) => sq(x - y) / (2 * s * s) + sq(x + y) / (2 * s * s + 4 * k * k);
+  return two(t[0], l[0], E, C) + two(t[1], l[1], E, C) + two(v, w, L, X) + (h + .5 * (1 - near2(a.leg, b.leg))) / .12;
 }
-const like = (sig, id) => Math.max(...['f', 'b'].map(k => same(sig, cloth.get(id)?.[k])));
-const alike = (a, b) => { const x = cloth.get(a), y = cloth.get(b); return x && y ? Math.max(same(x.f, y.f), same(x.b, y.b), same(x.f, y.b), same(x.b, y.f)) : 0; };
+const far = (sig, id) => Math.min(...['f', 'b'].map(k => gap(sig, cloth.get(id)?.[k])));   // 앞모습과 뒷모습 가운데 더 닮은 쪽
+const apart = (a, b) => { const x = cloth.get(a), y = cloth.get(b); return x && y ? Math.min(gap(x.f, y.f), gap(x.b, y.b), gap(x.f, y.b), gap(x.b, y.f)) : 99; };
 const facing = id => { const i = info.get(id); if (heading === null || i?.h == null || Date.now() - i.at > 1600) return false; const d = Math.abs(((i.h - heading) % 360 + 540) % 360 - 180); return d > 145; };   // 서로 마주 보고 있나
-function identify(sig) {
-  const c = players.filter(p => p.id !== me).map(p => ({p, s: like(sig, p.id)})).sort((a, b) => b.s - a.s); window.lastPick = c.map(x => [x.p.n, +x.s.toFixed(2)]);
-  if (!c.length || c[0].s < .72) return null;         // 참가자 누구와도 비슷하지 않다
-  const close = c.filter(x => c[0].s - x.s < .05);
-  if (close.length === 1) return close[0].p;
-  const f = close.filter(x => facing(x.p.id)); if (f.length === 1) return f[0].p;
-  return close.every(x => x.p.t !== myTeam() && hp[x.p.id] > 0) ? close[0].p : null;   // 상대 편끼리만 헷갈리면 더 비슷한 쪽으로 친다
+function identify(sig) {                              // 사람마다 가능성을 매기고, 어느 편인지 80% 넘게 확실할 때만 그 편에서 가장 닮은 사람으로 본다
+  const c = players.filter(p => p.id !== me).map(p => ({p, d: far(sig, p.id)})).sort((a, b) => a.d - b.d); window.lastPick = c.map(x => [x.p.n, +x.d.toFixed(1)]);
+  if (!c.length || c[0].d > 14) return null;          // 참가자 누구와도 비슷하지 않다
+  const kind = p => hp[p.id] > 0 ? p.t : 'down', sum = {}; let all = 0;
+  for (const x of c) { x.w = Math.exp((c[0].d - x.d) / 2) * (facing(x.p.id) ? 5 : 1) * (hp[x.p.id] > 0 ? 1 : .3); all += x.w; const k = kind(x.p); sum[k] = (sum[k] || 0) + x.w; }   // 마주 보고 있으면 더, 이미 쓰러졌으면 덜
+  const k = Object.keys(sum).find(k => sum[k] / all > .8); return k ? c.filter(x => kind(x.p) === k).sort((a, b) => b.w - a.w)[0].p : null;
+}
+let grouped = ''; const sides = () => players.map(p => p.id + p.t).join();
+function group() {                                     // 비슷한 옷끼리 같은 편으로: 반씩 나누는 모든 방법 가운데 서로 다른 편끼리 가장 덜 닮은 것
+  const n = players.length, m = players.map(a => players.map(b => Math.exp(-apart(a.id, b.id) / 4))); let best = null;
+  for (let s = 1; s < 1 << n; s += 2) {
+    let c = 0, k = 0; for (let i = 0; i < n; i++) { k += s >> i & 1; for (let j = i + 1; j < n; j++) if ((s >> i ^ s >> j) & 1) c += m[i][j]; }
+    if (Math.abs(2 * k - n) < 2 && (!best || c < best.c)) best = {c, s};
+  }
+  players = players.map((p, i) => ({...p, t: best.s >> i & 1 ? 'blue' : 'orange'})); grouped = sides(); roster(); lobby();
 }
 addEventListener('deviceorientationabsolute', e => {  // 폰 뒤 카메라가 가리키는 방향
   if (e.alpha === null) return; const [a, b, g] = [e.alpha, e.beta, e.gamma].map(x => x * Math.PI / 180);
@@ -362,7 +395,7 @@ async function fire(x = innerWidth / 2, y = innerHeight * .72) {
   const t = await look(true).catch(() => null);
   if (!t || phase !== 'play' || r !== round) return;
   if (t.close) return tip('너무 가까워요. 두 걸음 물러나세요');
-  const p = t.sig?.top ? identify(t.sig) : null;
+  const p = t.sig?.top ? identify(t.sig) : null; window.lastWho = p ? p.n : '';
   if (!p) return tip('누구인지 모르겠어요. 다시 쏘세요');
   if (p.t === myTeam()) return tip(`우리 편 ${p.n}님이에요`);
   if (!hp[p.id]) return tip(`${p.n}님은 이미 쓰러졌어요`);
@@ -424,7 +457,7 @@ function got(m) {
   if (m.t === 'join' && host) {
     if (!who(m.f)) {
       if (busy()) return room.send('no', {to: m.f, why: '이미 대결을 하고 있는 방이에요. 끝난 뒤 다시 들어오세요.'});
-      if (players.length >= MAX) return room.send('no', {to: m.f, why: '네 명이 다 찬 방이에요.'});
+      if (players.length >= MAX) return room.send('no', {to: m.f, why: `${MAX}명이 다 찬 방이에요.`});
       const b = players.filter(p => p.t === 'blue').length; let n = String(m.n || '').trim().slice(0, 6) || `${players.length + 1}번`; while (players.some(p => p.n === n)) n = n.slice(0, 5) + (players.length + 1);
       players = [...players, {id: m.f, n, t: b * 2 > players.length ? 'orange' : 'blue'}]; sfx.beep(); buzz(60);
     }
@@ -466,16 +499,18 @@ function lobby() {
   if (!room) return; const n = players.length, full = n >= MAX, meOk = camReady && aiReady && netUp;
   $('ticket').hidden = $('share').hidden = !host || full; $('pick').hidden = $('go').hidden = !host;
   $('lobTitle').textContent = !n ? `${code}번 방을 찾는 중` : host ? (n < 2 ? '친구를 부르세요' : `${n}명 모였어요`) : '방장을 기다려요';
+  $('people').classList.toggle('many', n > 4);
   $('people').replaceChildren(...players.map(p => {
     const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('b'), s = document.createElement('span'), ok = p.id === me ? meOk : info.get(p.id)?.ready;
-    b.className = p.t; b.disabled = !host; a.textContent = p.n + (p.id === me ? ' (나)' : ''); s.textContent = `${ko[p.t]}, ${!ok ? '준비 중' : known(p.id) ? '옷 기억함' : '옷 기억 전'}`; b.append(a, s); b.onclick = () => { p.t = other[p.t]; roster(); lobby(); }; li.append(b); return li;
+    b.className = p.t; b.disabled = !host; a.textContent = p.n + (p.id === me ? ' (나)' : ''); s.textContent = `${ko[p.t]} 편, ${!ok ? '준비 중' : known(p.id) ? '기억함' : '기억 전'}`; b.append(a, s); b.onclick = () => { p.t = other[p.t]; roster(); lobby(); }; li.append(b); return li;
   }));
-  const id = next(); $('memo').hidden = !id || !meOk; $('memo').textContent = id ? `${nm(id)}님 옷 ${known(id) ? '다시 ' : ''}기억하기` : '';
-  const same2 = []; players.forEach((a, i) => players.slice(i + 1).forEach(b => { const s = alike(a.id, b.id); if (a.t !== b.t && s > .93) same2.push(`${a.n}님과 ${b.n}님`); }));
-  $('warn').hidden = !same2.length; $('warn').textContent = same2.length ? `${same2.join(', ')}의 옷이 비슷해서 헷갈릴 수 있어요. 겉옷을 바꿔 다시 기억하거나 같은 편으로 묶으세요.` : '';
+  const id = next(); $('memo').hidden = !id || !meOk; $('memo').textContent = id ? `${nm(id)}님 ${known(id) ? '다시 ' : ''}찍어서 기억하기` : '';
+  const same2 = []; players.forEach((a, i) => players.slice(i + 1).forEach(b => { if (a.t !== b.t && apart(a.id, b.id) < 2.5) same2.push(`${a.n}님과 ${b.n}님`); }));
+  $('warn').hidden = !same2.length; $('warn').textContent = same2.length ? `${same2.slice(0, 2).join(', ')}${same2.length > 2 ? ` 등 ${same2.length}쌍` : ''}의 옷이 비슷해서 헷갈릴 수 있어요. ${host && n > 2 && grouped !== sides() ? '아래 단추로 편을 다시 나누거나, ' : ''}겉옷을 바꿔 다시 찍으세요.` : '';
   const both = ['blue', 'orange'].every(t => players.some(p => p.t === t)), clothes = n > 1 && players.every(p => known(p.id)), synced = players.every(p => p.id === me ? meOk : info.get(p.id)?.ready && players.every(q => info.get(p.id).has?.includes(q.id)));
+  $('group').hidden = !(host && clothes && n > 2) || grouped === sides();
   $('go').disabled = !(both && clothes && synced);
-  $('hint').textContent = !meOk ? (!camReady ? '카메라를 켜는 중이에요.' : !aiReady ? '사람 찾기를 준비하고 있어요.' : '인터넷에 연결하고 있어요.') : n < 2 ? '2명부터 4명까지 할 수 있어요.' : !both ? '한 편에 몰려 있어요. 이름을 눌러 편을 바꾸세요.' : !clothes ? `한 사람씩 옷을 기억시켜요. 나는 ${nm(id)}님을 찍으면 돼요.` : !synced ? '다른 폰이 준비되기를 기다려요.' : host ? '준비가 끝났어요. 이름을 누르면 편이 바뀌어요.' : '준비가 끝났어요. 방장이 시작해요.';
+  $('hint').textContent = !meOk ? (!camReady ? '카메라를 켜는 중이에요.' : !aiReady ? '사람 찾기를 준비하고 있어요.' : '인터넷에 연결하고 있어요.') : n < 2 ? '2명부터 10명까지 할 수 있어요.' : !both ? '한 편에 몰려 있어요. 이름을 눌러 편을 바꾸세요.' : !clothes && known(id) ? `다른 사람이 찍기를 기다려요. 남은 사람: ${players.filter(p => !known(p.id)).map(p => p.n).join(', ')}` : !clothes ? `폰이 서로를 알아보게 한 사람씩 찍어 두세요. 나는 ${nm(id)}님을 찍으면 돼요.` : !synced ? '다른 폰이 준비되기를 기다려요.' : host ? '준비가 끝났어요. 이름을 누르면 편이 바뀌어요.' : '준비가 끝났어요. 방장이 시작해요.';
 }
 
 let myName = '';
@@ -512,7 +547,7 @@ const quit = () => { if (phase === 'over' || Date.now() - quitArm < 2500) return
 
 $('make').onclick = () => enter(String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), true);
 $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { say('방 번호 6자리를 넣어 주세요.'); return $('code').focus(); } $('code').blur(); enter(c, false); };
-$('go').onclick = $('again').onclick = () => startRound(true); $('memo').onclick = scan; $('snap').onclick = snap; $('scanBack').onclick = toLobby;
+$('go').onclick = $('again').onclick = () => startRound(true); $('memo').onclick = scan; $('group').onclick = group; $('snap').onclick = snap; $('scanBack').onclick = toLobby;
 $('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => { if (!host) return leave(); all('back', {}); toLobby(); };
 $('share').onclick = async () => { const d = {title: '탕탕대결 팀전', text: '팀전 한판 하자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;

@@ -21,7 +21,6 @@ button{border:0;cursor:pointer;touch-action:manipulation}
 [hidden]{display:none!important}
 .page{position:fixed;inset:0;display:flex;flex-direction:column}
 
-.links{display:flex;justify-content:center;gap:8px}
 .pri{align-self:center;font-size:14px;color:inherit;padding:6px 12px}
 /* 처음 화면: 마주 보는 두 편 */
 .half{display:flex;flex-direction:column;padding:24px max(24px,calc(50vw - 210px))}
@@ -126,6 +125,15 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #over .btn.plain{color:#fff}
 #over.blue{background:rgb(22 65 200/.9)}#over.orange{background:rgb(255 107 26/.93);color:var(--ink)}#over.orange .plain{color:var(--ink)}
 @media (max-height:640px){.ticket svg{width:100px;height:100px}h1{font-size:52px}.up{padding-bottom:40px}.down{padding-top:48px;gap:9px}.btn,.join input{min-height:52px}}
+@media (max-height:790px){h1{font-size:clamp(52px,19vw,76px)}h1 br{display:none}}   /* 낮은 화면은 제목을 한 줄로 */
+/* 놀이 고르기: 1:1과 팀전. 고른 쪽은 하얗게 채운다 */
+.modes{display:flex;gap:10px;margin-top:20px}
+.mode{flex:1 1 0;display:flex;flex-direction:column;align-items:center;padding:12px 6px 10px;border-radius:16px;border:3px solid #fff;color:#fff;text-decoration:none;line-height:1.3}
+.mode svg{height:38px;margin-bottom:6px}.mode b{font-size:18px}.mode span{font-size:14px}
+.mode path,.mode circle{fill:#fff;stroke:var(--blue);stroke-width:2}
+.mode[aria-current]{background:#fff;color:var(--ink)}.mode[aria-current] path,.mode[aria-current] circle{stroke:#fff}.mode[aria-current] .m1{fill:var(--blue)}.mode[aria-current] .m2{fill:var(--orange)}
+.mode:not([aria-current]):active{transform:translateY(2px)}
+@media (max-height:640px){.say:empty{display:none}.modes{margin-top:12px}.mode{padding:8px 6px 7px}.mode svg{height:28px;margin-bottom:3px}.mode b{font-size:16px}.up p{margin-top:8px;font-size:16px}}
 @media (orientation:landscape) and (max-height:520px){#home{flex-direction:row}.up{flex:1;justify-content:center}.down{flex:1;border-top:0;border-left:6px solid #fff;justify-content:center;padding-top:20px}.down::before{display:none}.half{padding-left:28px;padding-right:28px}}
 @media (max-height:640px){#load{height:78px;top:-42px;font-size:35px}#meBox{padding-top:46px}#how b{font-size:23px;top:calc(50% + 101px)}#how br{display:none}}
 @media (orientation:landscape) and (max-height:520px){#opBox{padding-top:8px;padding-bottom:4px;gap:4px}#opBox .hp i,#meHp i{height:12px}.row{min-height:40px}#meBox{padding:64px 12px 8px}#meBox .row{position:absolute;left:14px;top:18px}#meBox.solo b{font-size:24px}#load{top:5px;height:54px;font-size:30px;border-width:4px;border-radius:16px}#clock{height:56px;bottom:-30px;font-size:25px}#tip{top:108px}#mark,#mark.head{top:calc(50% - 104px);font-size:36px}#how b{top:calc(50% - 30px);left:auto;right:4%;width:34%;font-size:25px}#how br{display:inline}#how i:nth-of-type(2){left:70%;top:70%}}
@@ -137,7 +145,8 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 <main class="page" id="home">
   <section class="half up">
     <h1>탕탕<br>대결</h1>
-    <p>카메라로 상대를 겨누고 쏘는 1:1 대결. 휴대폰 두 대만 있으면 돼요.</p>
+    <p>카메라로 상대를 겨누고 쏘세요.</p>
+    <nav class="modes" aria-label="놀이 고르기"><span class="mode" aria-current="page"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M16 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="24" cy="9" r="6"/><path class="m2" d="M48 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="56" cy="9" r="6"/></svg><b>1:1 대결</b><span>폰 2대</span></span><a class="mode" id="toTeam" href="team.html"><svg viewBox="0 0 80 34" aria-hidden="true"><path class="m1" d="M18 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="26" cy="9" r="6"/><path class="m1" d="M4 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m1" cx="12" cy="9" r="6"/><path class="m2" d="M46 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="54" cy="9" r="6"/><path class="m2" d="M60 32v-7a8 8 0 0 1 16 0v7z"/><circle class="m2" cx="68" cy="9" r="6"/></svg><b>팀전</b><span>2대2부터 5대5</span></a></nav>
   </section>
   <section class="half down">
     <button class="btn dark" id="make">방 만들기</button>
@@ -147,7 +156,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
     </form>
     <button class="btn plain" id="solo">혼자 연습하기</button>
     <p class="say" id="say" role="status"></p>
-    <div class="links"><a class="pri" href="team.html">2대2 팀전 시험판</a><a class="pri" href="privacy.html">개인정보 안내</a></div>
+    <a class="pri" href="privacy.html">개인정보 안내</a>
   </section>
 </main>
 
