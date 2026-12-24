@@ -13,7 +13,7 @@ const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.
 const none = v => v === undefined, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, id = v => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v), text = (v, n) => typeof v === 'string' && v.length <= n;
 const side = v => v === 'blue' || v === 'orange', turn = m => int(m.r, 0, 9999), score = w => !!w && int(w.blue, 0, 3) && int(w.orange, 0, 3);
 const crew = p => Array.isArray(p) && p.length <= 10 && p.every(x => x && id(x.id) && text(x.n, 12) && side(x.t));
-const nums = a => Array.isArray(a) && a.length === 19 && a.every(Number.isFinite), look = s => !!s && nums(s.top) && (s.leg == null || nums(s.leg));
+const nums = a => Array.isArray(a) && a.length === 19 && a.every(Number.isFinite), wear = s => nums(s.top) && (s.leg == null || nums(s.leg)), look = s => !!s && wear(s) && (s.rough == null || wear(s.rough));
 const FINE = new Map(Object.entries({
   join: m => none(m.n) || text(m.n, 40), welcome: () => true, full: () => true, bye: () => true, back: () => true, shot: () => true,
   no: m => text(m.why, 80), list: m => crew(m.p), dir: m => Number.isFinite(m.h), cloth: m => id(m.who) && !!m.v && look(m.v.f) && look(m.v.b),

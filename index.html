@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 탕탕대결: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
+<!-- 탕탕대결: 휴대폰 두 대로 서로를 카메라로 겨누는 1:1 레이저 대결. eye.js(카메라와 사람 가리기), detect.js(사람 찾기), net.js(두 폰 연결), vendor(공개 라이브러리)를 함께 쓴다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -124,6 +124,15 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 #over .btn{width:min(100%,300px);color:var(--ink)}
 #over .btn.plain{color:#fff}
 #over.blue{background:rgb(22 65 200/.9)}#over.orange{background:rgb(255 107 26/.93);color:var(--ink)}#over.orange .plain{color:var(--ink)}
+#stat{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:16px;line-height:1.45;text-align:left}#stat dt{text-align:right}#stat dd{margin:0;font-weight:700}
+/* 상대 기억하기 */
+#scan{background:#000;color:#fff}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan .box{position:absolute;inset:16% 24% 26%;border:4px solid #fff;border-radius:24px;box-shadow:0 0 0 200vmax rgb(10 12 18/.45);pointer-events:none}
+#scan.seen .box{border-color:#ffe100}
+#scan .say2{position:absolute;left:16px;right:16px;top:calc(18px + var(--t));text-align:center;font:400 27px/1.25 var(--big)}
+#scan .say2 small{display:block;font:600 16px/1.4 var(--body);margin-top:6px}
+#scan .foot{position:absolute;left:24px;right:24px;bottom:calc(20px + var(--b));display:grid;gap:6px;max-width:420px;margin:auto}
 @media (max-height:640px){.ticket svg{width:100px;height:100px}h1{font-size:52px}.up{padding-bottom:40px}.down{padding-top:48px;gap:9px}.btn,.join input{min-height:52px}}
 @media (max-height:790px){h1{font-size:clamp(52px,19vw,76px)}h1 br{display:none}}   /* 낮은 화면은 제목을 한 줄로 */
 /* 놀이 고르기: 1:1과 팀전. 고른 쪽은 하얗게 채운다 */
@@ -172,6 +181,8 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
       <li><span>나 (<span id="myTeam"></span>)</span><span id="meState">준비 중</span></li>
       <li><span>상대 (<span id="opTeam"></span>)</span><span id="opState">기다리는 중</span></li>
     </ul>
+    <p class="safe" id="hint" hidden></p>
+    <button class="btn" id="memo" hidden></button>
     <fieldset class="pick" id="pick" aria-label="몇 판 할까요">
       <label><input type="radio" name="goal" value="1"><span>1판</span></label>
       <label><input type="radio" name="goal" value="2" checked><span>3판 2승</span></label>
@@ -181,6 +192,12 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
     <p class="safe">차와 계단이 없는 넓은 곳에서 하세요. 화면만 보고 뛰지 말고, 다른 사람은 겨누지 마세요. 카메라 화면은 저장하거나 보내지 않아요.</p>
     <button class="btn plain" id="leave">나가기</button>
   </div>
+</main>
+
+<main class="page" id="scan" hidden>
+  <video id="cam2" playsinline muted autoplay></video><div class="box"></div>
+  <p class="say2"><span id="scanBig"></span><small id="scanSay" role="status"></small></p>
+  <div class="foot"><button class="btn" id="snap">기억하기</button><button class="btn plain" id="scanBack">돌아가기</button></div>
 </main>
 
 <main class="page" id="play" hidden>
@@ -203,17 +220,18 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
     <div class="hp" id="meHp"></div>
     <span class="sr">남은 총알 <span id="ammo">8</span></span>
   </div>
-  <div id="over" hidden><strong id="overBig"></strong><p id="overSay"></p><button class="btn" id="again" hidden>다시 하기</button><button class="btn plain" id="overQuit" hidden>나가기</button></div>
+  <div id="over" hidden><strong id="overBig"></strong><p id="overSay"></p><dl id="stat" hidden></dl><button class="btn" id="again" hidden>다시 하기</button><button class="btn plain" id="overQuit" hidden>나가기</button></div>
 </main>
 
 <script type="module">
 import {Room} from './net.js';
+import {Eye, far, STRANGER} from './eye.js';
 import qrcode from './vendor/qrcode.mjs';
 const app = window.LaserApp;                            // 안드로이드 앱 안에서만 있다 (android\ 폴더)
 const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 120, GUARD = 1000;
 const other = {blue: 'orange', orange: 'blue'}, ko = {blue: '파랑', orange: '주황'};
 let room, code, host = false, solo = false, team = 'blue', peer = null, peerSeen = 0, peerReady = false, netUp = false;
-let aiReady = false, camReady = false, worker, stream, wake;
+let wake, foe = null, peerHas = false;                  // foe: 내가 기억한 상대 {id, f 앞모습, b 뒷모습}. 이 폰에만 둔다. peerHas: 상대도 나를 기억했나
 let phase = 'home', round = 0, goal = 2, wins = {blue: 0, orange: 0}, hp = HP, opHp = HP, ammo = CLIP, score = 0;
 let endAt = 0, lastShot = 0, loading = 0, guardUntil = 0, countTimer, nextTimer, quitArm = 0;
 
@@ -236,7 +254,7 @@ const sfx = {
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 
 /* ---------- 화면 ---------- */
-const show = id => { for (const p of ['home', 'lobby', 'play']) $(p).hidden = p !== id; };
+const show = id => { for (const p of ['home', 'lobby', 'scan', 'play']) $(p).hidden = p !== id; };
 const pop = (el, text) => { if (text !== undefined) el.textContent = text; el.classList.remove('on'); void el.getBoundingClientRect(); el.classList.add('on'); };
 let tipTimer; const tip = (t, ms = 1800) => { $('tipText').textContent = t; $('tipText').hidden = !t; clearTimeout(tipTimer); if (t && ms) tipTimer = setTimeout(() => $('tipText').hidden = true, ms); };
 const cells = (el, n) => { if (el.children.length !== HP) el.innerHTML = '<i></i>'.repeat(HP); [...el.children].forEach((c, i) => c.classList.toggle('off', i >= n)); el.setAttribute('aria-label', `체력 ${n}칸`); };
@@ -259,52 +277,34 @@ function setTeam(t) {
 function lobby() {
   const here = !!peer; $('lobby').className = 'page' + (host ? '' : ' guest');
   $('ticket').hidden = $('share').hidden = !host || here; $('pick').hidden = $('go').hidden = !host;
-  $('meState').textContent = !camReady ? '카메라 켜는 중' : !aiReady ? '사람 찾기 준비 중' : !netUp ? '연결하는 중' : '준비 완료';
-  $('opState').textContent = !here ? '기다리는 중' : peerReady ? '준비 완료' : '준비 중';
+  const ok = eye.cam && eye.ai && netUp, both = known() && peerHas;
+  $('meState').textContent = !eye.cam ? '카메라 켜는 중' : !eye.ai ? '사람 찾기 준비 중' : !netUp ? '연결하는 중' : here && known() ? '상대를 기억함' : '준비 완료';
+  $('opState').textContent = !here ? '기다리는 중' : !peerReady ? '준비 중' : peerHas ? '나를 기억함' : '준비 완료';
+  $('memo').hidden = $('hint').hidden = !(here && ok); $('memo').textContent = known() ? '상대 다시 찍기' : '상대 찍어서 기억하기';
+  $('hint').textContent = both ? '서로 기억했어요. 이제 지나가는 사람은 쏴도 맞지 않아요.' : known() ? '상대도 나를 찍을 때까지 기다려 주세요.' : '서로 한 번씩 찍어 두면 폰이 상대를 알아봐요. 지나가는 사람은 쏴도 맞지 않아요.';
+  $('go').textContent = here && !both ? '기억하지 않고 시작' : '대결 시작';
   $('lobTitle').textContent = host ? (here ? '친구가 들어왔어요' : '친구를 부르세요') : here ? '방장을 기다려요' : `${code}번 방을 찾는 중`;
-  $('go').disabled = !(here && peerReady && aiReady && camReady && netUp);
+  $('go').disabled = !(here && peerReady && ok);
 }
 
-/* ---------- 카메라와 사람 찾기 ---------- */
-async function camera() {
-  if (stream?.active) return;
-  if (!navigator.mediaDevices?.getUserMedia) throw Error('no-camera');
-  stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}});
-  $('cam').srcObject = stream; await $('cam').play().catch(() => {}); camReady = true;
-  stream.getVideoTracks()[0].onended = () => { camReady = false; if (phase === 'lobby') lobby(); if (!document.hidden) setTimeout(revive, 400); };
-}
-let reviving = false;
-async function revive() {                              // 다른 앱에 다녀오거나 전화가 와서 카메라가 끊기면 다시 켠다
-  if (phase === 'home' || phase === 'opening' || stream?.active || reviving) return; reviving = true;
-  try { await camera(); tip(''); } catch { tip('카메라가 꺼졌어요. 나갔다가 다시 들어와 주세요', 0); } finally { reviving = false; }
-  if (phase === 'home') { stream?.getTracks().forEach(t => t.stop()); stream = null; camReady = false; } else if (phase === 'lobby') lobby();
-}
-const asks = new Map(); let askNo = 0, aiError = '';
-function brain() {
-  if (worker) return;
-  worker = new Worker('detect.js', {type: 'module'});
-  worker.onmessage = ({data}) => {
-    if (data.ready) { aiReady = true; if (phase === 'lobby') lobby(); if (solo) tip('사람을 겨눠 보세요', 3000); aimLoop(); return; }
-    if (data.id) { asks.get(data.id)?.(data.hit || null); asks.delete(data.id); return; }
-    if (data.error) fail();
-  };
-  worker.onerror = fail;
-}
-function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 ' + (app ? '앱을 껐다 켜 주세요.' : '새로고침해 주세요.'); phase === 'play' ? tip(aiError, 0) : leave(aiError); }
-async function look() {                               // 화면 가운데에 사람이 있나? 없으면 null
-  const v = $('cam'), w = v.videoWidth, h = v.videoHeight; if (!aiReady || !w || v.readyState < 2) return null;
-  const s = Math.min(w, h), o = {resizeWidth: 320, resizeHeight: 320}, cut = k => createImageBitmap(v, Math.round((w - s * k) / 2), Math.round((h - s * k) / 2), Math.round(s * k), Math.round(s * k), o);
-  const [near, wide] = await Promise.all([cut(.5), cut(1)]), id = ++askNo;
-  return new Promise(r => { asks.set(id, r); worker.postMessage({id, near, wide}, [near, wide]); });
-}
-let looping = false;
-async function aimLoop() {                            // 조준점이 상대 위에 있으면 노랗게 바꾼다
-  if (looping) return; looping = true;
-  while (phase === 'play' || phase === 'count') {
-    if (!document.hidden && performance.now() - lastShot > 250) { const t = await look().catch(() => null); $('play').classList.toggle('lock', !!t && !t.close); }
-    await new Promise(r => setTimeout(r, 110));
-  }
-  $('play').classList.remove('lock'); looping = false;
+/* ---------- 카메라와 사람 찾기 (eye.js) ---------- */
+const eye = new Eye($('cam'), {
+  phase: () => phase, say: tip, dead: t => phase === 'play' ? tip(t, 0) : leave(t),
+  state: () => { if (phase === 'lobby') lobby(); if (phase === 'scan') { $('cam2').srcObject = eye.stream; ask(eye.ai ? '' : '사람 찾기를 다시 켜고 있어요. 잠시만요'); } },
+  ready: () => { if (phase === 'lobby') lobby(); if (phase === 'scan') ask(); if (solo) tip('사람을 겨눠 보세요', 3000); aim(); }
+}), log = eye.log;
+const aim = () => eye.watch(() => ['play', 'count', 'scan'].includes(phase), on => { $('play').classList.toggle('lock', on); $('scan').classList.toggle('seen', on); });   // 조준점이 상대 위에 있으면 노랗게 바꾼다
+
+/* ---------- 상대 기억하기: 지나가는 사람을 쏴도 맞지 않게, 시작 전에 상대의 앞뒤 옷 색을 이 폰에 담아 둔다 ---------- */
+let side = 'f', half = null, snapping = false; const known = () => !!foe && foe.id === peer;
+function scan() { if (!peer) return; side = 'f'; half = null; phase = 'scan'; $('cam2').srcObject = eye.stream; $('cam2').play().catch(() => {}); show('scan'); ask(); aim(); }
+function ask(note) { $('scanBig').textContent = `상대의 ${side === 'f' ? '앞' : '뒷'}모습을 담으세요`; $('scanSay').textContent = note || (side === 'f' ? '상대가 폰을 들고 겨누는 모습을, 세 걸음쯤 떨어져 머리부터 발까지 담아요' : '뒤로 돌아 달라고 하세요'); }
+async function snap() {
+  if (snapping || phase !== 'scan') return; snapping = true; $('snap').disabled = true; sound(); const id = peer, s = await eye.snap(() => phase === 'scan');
+  snapping = false; $('snap').disabled = false; if (phase !== 'scan' || peer !== id) return;
+  if (!s) return ask('사람이 잘 안 보여요. 가운데에 맞추고 다시 눌러 주세요');
+  sfx.hit(); buzz(60); if (side === 'f') { half = s; side = 'b'; return ask(); }
+  foe = {id, f: half, b: s}; beat(); toLobby();
 }
 
 /* ---------- 쏘기 ---------- */
@@ -312,17 +312,18 @@ async function fire(x = innerWidth / 2, y = innerHeight * .72) {
   sound(); const now = performance.now();
   if (phase !== 'play' || loading || now - lastShot < 350) return;
   if (!ammo) { sfx.empty(); return reload(); }
-  lastShot = now; ammo--; hud(); sfx.shot(); buzz(25); pop($('beam')); ripple(x, y); taught++; teach(); const r = round;
+  eye.shotAt = lastShot = now; ammo--; log.shots++; hud(); sfx.shot(); buzz(25); pop($('beam')); ripple(x, y); taught++; teach(); const r = round;
   if (room) room.send('shot', {r});
   if (!ammo) reload();
-  const t = await look().catch(() => null);
+  const t = await eye.look(true).catch(() => null);
   if (!t || phase !== 'play' || r !== round) return;
   if (t.close) return tip('너무 가까워요. 두 걸음 물러나세요');
   if (solo) { score += t.head ? 2 : 1; hud(); good(t.head); return; }
+  if (known() && t.sig?.top) { const d = far(t.sig, foe); if (d > STRANGER) { log.lost++; return tip('상대가 아닌 것 같아요'); } log.odd.push(d); }
   if (Date.now() < guardUntil) { $('mark').classList.remove('head'); return pop($('mark'), '막힘'); }
   guardUntil = Date.now() + GUARD; good(t.head); room.sure('hit', {r, d: t.head ? 2 : 1});
 }
-const good = head => { sfx.hit(); buzz([30, 40, 30]); $('mark').classList.toggle('head', !!head); pop($('mark'), head ? '머리 명중' : '명중'); };
+const good = head => { log.hits++; if (head) log.heads++; sfx.hit(); buzz([30, 40, 30]); $('mark').classList.toggle('head', !!head); pop($('mark'), head ? '머리 명중' : '명중'); };
 function reload() {
   if (loading || ammo === CLIP || phase !== 'play') return;
   loading = setTimeout(() => { loading = 0; ammo = CLIP; sfx.load(); hud(); }, 1500); hud();
@@ -332,22 +333,22 @@ const unload = () => { clearTimeout(loading); loading = 0; ammo = CLIP; };
 /* ---------- 판 진행: 방장 폰이 판을 정하고, 체력은 맞은 폰이 센다 ---------- */
 function overlay(big, say = '', color = '', buttons = false) {
   $('over').hidden = !big; $('over').className = color; $('overBig').textContent = big; $('overSay').textContent = say;
-  $('again').hidden = !(buttons && host); $('overQuit').hidden = !buttons;
+  $('again').hidden = !(buttons && host); $('overQuit').hidden = !buttons; $('overQuit').textContent = solo ? '나가기' : '방으로 돌아가기'; $('stat').hidden = true;
 }
 function startRound(first) {
   if (first) { wins = {blue: 0, orange: 0}; goal = +document.querySelector('[name=goal]:checked').value; }
   const m = {r: round + 1, sec: first ? 8 : 5, goal, wins}; room.sure('start', m); begin(m);
 }
 function begin(m) {
-  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; hp = opHp = HP; guardUntil = 0; unload(); quitArm = 0; $('clock').classList.remove('last'); $('how').hidden = true;
-  phase = 'count'; show('play'); hud(); tip(''); $('clock').textContent = ''; keepAwake(); aimLoop();
+  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; hp = opHp = HP; guardUntil = 0; unload(); quitArm = 0; if (log.over) log.clear(); $('clock').classList.remove('last'); $('how').hidden = true;
+  phase = 'count'; show('play'); hud(); tip(''); $('clock').textContent = ''; keepAwake(); aim();
   let n = m.sec; const step = () => {
     if (n > 0) { overlay(String(n), n > 5 ? '서로 등지고 열 걸음 걸으세요' : `${round}번째 판. 먼저 ${goal}승하면 이겨요`); sfx.beep(); n--; return; }
     clearInterval(countTimer); overlay(''); phase = 'play'; endAt = Date.now() + ROUND * 1000; sfx.go(); buzz(200); $('mark').classList.remove('head'); pop($('mark'), '시작'); teach();
   };
   step(); countTimer = setInterval(step, 1000);
 }
-function practice() { solo = true; phase = 'play'; score = 0; round = 1; unload(); setTeam('blue'); $('clock').classList.remove('last'); show('play'); overlay(''); $('clock').textContent = '연습'; hud(); keepAwake(); if (!aiReady) tip('사람 찾기를 받는 중이에요. 처음 한 번만 걸려요', 0); else tip('사람을 겨눠 보세요', 3000); teach(); aimLoop(); }
+function practice() { solo = true; phase = 'play'; score = 0; round = 1; unload(); setTeam('blue'); $('clock').classList.remove('last'); show('play'); overlay(''); $('clock').textContent = '연습'; hud(); keepAwake(); if (!eye.ai) tip('사람 찾기를 받는 중이에요. 처음 한 번만 걸려요', 0); else tip('사람을 겨눠 보세요', 3000); teach(); aim(); }
 function tookHit(m) {
   if (m.r !== round || phase !== 'play') return;
   hp = Math.max(0, hp - m.d); hud(); pop($('hurt')); sfx.hurt(); buzz(m.d > 1 ? [250, 60, 250] : 220); room.sure('hp', {r: round, hp});
@@ -362,7 +363,7 @@ function ended(m) {
   if (m.r !== round || phase === 'over') return;
   phase = 'over'; wins = m.wins; clearInterval(countTimer); unload(); hud(); $('clock').textContent = '';
   const me = m.w === team, done = Math.max(wins.blue, wins.orange) >= goal, s = `${ko[team]} ${wins[team]} : ${wins[other[team]]} ${ko[other[team]]}`;
-  overlay(!m.w ? '비김' : done ? (me ? '승리' : '패배') : me ? '이겼다' : '졌다', done ? s + (host ? '' : '. 방장이 다시 시작할 수 있어요') : s + '. 곧 다음 판이 시작돼요', m.w || '', done);
+  overlay(!m.w ? '비김' : done ? (me ? '승리' : '패배') : me ? '이겼다' : '졌다', done ? s + (host ? '' : '. 방장이 다시 시작할 수 있어요') : s + '. 곧 다음 판이 시작돼요', m.w || '', done); if (done) { log.over = true; log.show($('stat'), '상대가 아니라고 봄'); }
   m.w && (me ? sfx.win : sfx.lose)(); buzz(me ? [80, 60, 80, 60, 200] : 400);
   if (host && !done) nextTimer = setTimeout(() => { if (peer) startRound(false); }, 5000);
 }
@@ -379,14 +380,14 @@ function got(m) {
   if (m.t === 'join') {
     if (!host) return;
     if (peer && peer !== m.f && Date.now() - peerSeen < 7000) return room.send('full', {to: m.f});
-    if (peer !== m.f) { peer = m.f; peerReady = false; if (phase !== 'lobby') toLobby(); sfx.beep(); buzz(60); }
+    if (peer !== m.f) { peer = m.f; peerReady = peerHas = false; if (phase !== 'lobby') toLobby(); sfx.beep(); buzz(60); }
     peerSeen = Date.now(); room.send('welcome', {to: m.f}); return lobby();
   }
   if (m.t === 'full') { if (!host && !peer) leave('이미 두 명이 들어간 방이에요.'); return; }
   if (m.t === 'welcome') { if (host || (peer && peer !== m.f)) return; peer = m.f; peerSeen = Date.now(); beat(); sfx.beep(); return lobby(); }
   if (m.f !== peer) return;
   const lost = Date.now() - peerSeen > 7000; peerSeen = Date.now(); if (lost && phase !== 'lobby') tip('다시 연결됐어요');
-  if (m.t === 'st') { peerReady = m.ready; if (m.r === round && phase === 'play' && m.hp < opHp) { opHp = m.hp; hud(); } if (phase === 'lobby') lobby(); if (host && m.r === round && m.hp === 0 && phase === 'play') finish(team); }
+  if (m.t === 'st') { peerReady = m.ready; peerHas = !!m.has?.includes(room.me); if (m.r === round && phase === 'play' && m.hp < opHp) { opHp = m.hp; hud(); } if (phase === 'lobby') lobby(); if (host && m.r === round && m.hp === 0 && phase === 'play') finish(team); }
   else if (m.t === 'start') { if (!host && m.r > round) begin(m); }
   else if (m.t === 'shot') { if (phase === 'play') sfx.far(); }
   else if (m.t === 'hit') tookHit(m);
@@ -394,17 +395,17 @@ function got(m) {
   else if (m.t === 'end') { if (!host) ended(m); }
   else if (m.t === 'bye') { peer = null; peerReady = false; if (host) { toLobby(); $('lobTitle').textContent = '친구가 나갔어요'; } else leave('방장이 나갔어요.'); }
 }
-const beat = () => { if (!room) return; if (peer) room.send('st', {hp, r: round, ready: aiReady && camReady}); else if (!host) room.send('join'); };
+const beat = () => { if (!room) return; if (peer) room.send('st', {hp, r: round, ready: eye.ai && eye.cam, has: known() ? [peer] : []}); else if (!host) room.send('join'); };
 setInterval(() => {
   beat(); if (!room || !peer) return;
-  if (Date.now() - peerSeen > 7000) { if (phase === 'lobby') { if (host) { peer = null; peerReady = false; lobby(); } } else tip(netUp ? '상대 폰과 연결이 끊겼어요. 기다리는 중' : '인터넷이 끊겼어요. 다시 연결하는 중', 0); }
+  if (Date.now() - peerSeen > 7000) { if (phase === 'lobby' || phase === 'scan') { peer = null; peerReady = peerHas = false; toLobby(); } else tip(netUp ? '상대 폰과 연결이 끊겼어요. 기다리는 중' : '인터넷이 끊겼어요. 다시 연결하는 중', 0); }
 }, 1500);
 function toLobby() { clearTimeout(nextTimer); clearInterval(countTimer); phase = 'lobby'; overlay(''); tip(''); show('lobby'); lobby(); }
 
 async function enter(c, asHost) {
   sound(); if (phase !== 'home') return; phase = 'opening'; say('사람을 찾으려면 카메라가 꼭 필요해요. 화면은 저장하거나 보내지 않아요. 허용을 눌러 주세요.');
-  try { await camera(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
-  brain(); if (c === null) { say(''); trap(); return practice(); }
+  try { await eye.open(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
+  eye.start(); log.clear(); if (c === null) { say(''); trap(); return practice(); }
   host = asHost; code = c; round = 0; hp = opHp = HP; wins = {blue: 0, orange: 0}; setTeam(asHost ? 'blue' : 'orange'); phase = 'lobby'; say(''); trap();
   $('roomNo').textContent = code.slice(0, 3) + ' ' + code.slice(3); const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
   room = new Room(code, got, up => { netUp = up; if (up) beat(); if (phase === 'lobby') lobby(); });
@@ -414,28 +415,31 @@ const link = () => location.origin + location.pathname + '#' + code;
 const say = t => { $('say').textContent = t; };
 const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 탕탕대결, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
-  clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (peer) room.send('bye'); room.close(); } room = null; peer = null; peerReady = false; netUp = false; solo = false; phase = 'home';
-  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
+  clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (peer) room.send('bye'); room.close(); } room = null; peer = foe = null; peerReady = peerHas = false; netUp = false; solo = false; phase = 'home'; eye.close(); $('cam2').srcObject = null;
+  app?.game(false); wake?.release?.().catch(() => {}); wake = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); unload(); overlay(''); tip(''); show('home'); say(why); untrap();
 }
 
 /* ---------- 휴대폰 다루기 ---------- */
 async function keepAwake() { if (app) return app.game(true); try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); revive(); beat(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); eye.revive(); beat(); } });
 let trapped = false;                                   // 실수로 뒤로 가기를 해도 대결이 끊기지 않게 한다
 function trap() { if (!trapped && !app) { trapped = true; history.pushState({game: 1}, ''); } }
 function untrap() { if (trapped) { trapped = false; history.back(); } }
-addEventListener('popstate', () => { if (!trapped) return; history.pushState({game: 1}, ''); if (phase === 'lobby') return leave(); tip('나가려면 오른쪽 위 나가기를 누르세요'); });
+addEventListener('popstate', () => { if (!trapped) return; history.pushState({game: 1}, ''); if (phase === 'scan') return toLobby(); if (phase === 'lobby') return leave(); tip('나가려면 오른쪽 위 나가기를 누르세요'); });
 addEventListener('pagehide', () => { if (room && peer) room.send('bye'); });
 document.addEventListener('click', () => { if (!app && phase !== 'home' && phase !== 'opening' && !$('play').hidden && !document.fullscreenElement) document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); });
 document.addEventListener('contextmenu', e => { if (!$('play').hidden) e.preventDefault(); });
-const quit = () => { if (solo || phase === 'over' || Date.now() - quitArm < 2500) return leave(); quitArm = Date.now(); tip('한 번 더 누르면 나가요', 2500); };
+const quit = () => {
+  if (solo && phase === 'play' && log.shots) { phase = 'over'; unload(); hud(); overlay('연습 끝', `맞힌 횟수 ${score}`, 'blue', true); log.show($('stat')); return; }   // 한 대로만 해 봐도 기록을 볼 수 있다
+  if (solo || phase === 'over' || Date.now() - quitArm < 2500) return leave(); quitArm = Date.now(); tip('한 번 더 누르면 나가요', 2500);
+};
 
 $('make').onclick = () => enter(String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), true);
 $('joinForm').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { say('방 번호 6자리를 넣어 주세요.'); return $('code').focus(); } $('code').blur(); enter(c, false); };
 $('solo').onclick = () => enter(null, false);
 $('go').onclick = () => startRound(true); $('again').onclick = () => startRound(true);
-$('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => leave();
+$('leave').onclick = () => leave(); $('quit').onclick = quit; $('overQuit').onclick = () => solo ? leave() : toLobby(); $('memo').onclick = scan; $('snap').onclick = snap; $('scanBack').onclick = toLobby;
 $('share').onclick = async () => { const d = {title: '탕탕대결', text: '나랑 한판 붙자! 방 번호 ' + code, url: link()}; if (app) return app.share(d.text + '\n' + d.url); try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(link()); $('share').textContent = '링크를 복사했어요'; setTimeout(() => $('share').textContent = '링크 보내기', 2000); } } catch {} };
 $('load').onpointerdown = reload; $('load').onclick = reload;
 $('play').addEventListener('pointerdown', e => { if (e.target.closest('#load,#quit,#over')) return; fire(e.clientX, e.clientY); });
@@ -444,7 +448,7 @@ setTeam('blue');
 
 const invite = c => { if (phase !== 'home') return; $('code').value = c; say('초대받은 방이에요. 들어가기를 누르세요.'); };
 window.appInvite = invite;                             // 앱이 부른다: 초대 링크로 열렸을 때
-window.appBack = () => { if (phase === 'home' || phase === 'opening') return false; phase === 'lobby' ? leave() : quit(); return true; };   // 앱이 부른다: 폰의 뒤로 가기
+window.appBack = () => { if (phase === 'home' || phase === 'opening') return false; phase === 'scan' ? toLobby() : phase === 'lobby' ? leave() : quit(); return true; };   // 앱이 부른다: 폰의 뒤로 가기
 const invited = (location.hash.match(/^#(\d{6})$/) || [])[1];
 if (invited) invite(invited);
 if (/KAKAOTALK/i.test(navigator.userAgent)) { say('카카오톡 안에서는 카메라가 안 켜질 수 있어요. 크롬으로 열게요.'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }

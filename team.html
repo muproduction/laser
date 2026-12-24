@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 탕탕대결 팀전: 2~10명이 두 편으로 싸운다. 누가 맞았는지는 시작 전에 기억한 옷 색으로 가리고, 애매하면 서로 마주 보는지로 한 번 더 가린다. detect.js, net.js를 1:1과 함께 쓴다. -->
+<!-- 탕탕대결 팀전: 2~10명이 두 편으로 싸운다. 누가 맞았는지는 시작 전에 기억한 옷 색으로 가리고, 애매하면 서로 마주 보는지로 한 번 더 가린다. eye.js, detect.js, net.js를 1:1과 함께 쓴다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -165,6 +165,7 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
 .many .mini{gap:3px;font-size:14px}.many .mini em{max-width:100%}.many .mini .hp{gap:2px}.many .mini .hp i{flex:1;width:auto;height:9px}
 @media (max-height:640px){.many .mates{display:none}}
 #mark{font-size:38px}#mark.head{font-size:44px}
+#stat{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:16px;line-height:1.45;text-align:left}#stat dt{text-align:right}#stat dd{margin:0;font-weight:700}
 /* 옷 기억하기 */
 #scan{background:#000;color:#fff}
 #scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -232,18 +233,19 @@ h1{font:400 clamp(58px,20vw,92px)/.95 var(--big);letter-spacing:-.02em}
     <div class="hp" id="meHp"></div>
     <span class="sr">남은 총알 <span id="ammo">8</span></span>
   </div>
-  <div id="over" hidden><strong id="overBig"></strong><p id="overSay"></p><button class="btn" id="again" hidden>다시 하기</button><button class="btn plain" id="overQuit" hidden>나가기</button></div>
+  <div id="over" hidden><strong id="overBig"></strong><p id="overSay"></p><dl id="stat" hidden></dl><button class="btn" id="again" hidden>다시 하기</button><button class="btn plain" id="overQuit" hidden>나가기</button></div>
 </main>
 
 <script type="module">
 import {Room} from './net.js';
+import {Eye, far, gap, STRANGER} from './eye.js';
 import qrcode from './vendor/qrcode.mjs';
 const app = window.LaserApp, solo = false;                 // app은 안드로이드 앱 안에서만 있다
 const $ = id => document.getElementById(id), HP = 4, CLIP = 8, ROUND = 180, GUARD = 1000, MAX = 10;
 const other = {blue: 'orange', orange: 'blue'}, ko = {blue: '파랑', orange: '주황'};
 let room, code, host = false, me = '', netUp = false, players = [];             // players: 방장이 정한 명단 {id, n 이름, t 편}
 const cloth = new Map(), mine = new Set(), info = new Map();                    // 옷 숫자, 내가 기억시킨 사람, 각 폰의 마지막 소식
-let aiReady = false, camReady = false, worker, stream, wake;
+let wake;
 let phase = 'home', round = 0, goal = 2, wins = {blue: 0, orange: 0}, hp = {}, ammo = CLIP;
 let endAt = 0, lastShot = 0, loading = 0, guard = {}, safeUntil = 0, countTimer, nextTimer, quitArm = 0, heading = null;
 const who = id => players.find(p => p.id === id), myTeam = () => who(me)?.t || 'blue', nm = id => who(id)?.n || '';
@@ -288,26 +290,14 @@ const ripple = (x, y) => { const i = document.createElement('i'); i.style.left =
 let taught = 0; const teach = () => { $('how').hidden = taught >= 2; };
 
 /* ---------- 옷으로 사람 가리기 ---------- */
-const blur = c => c.slice(0, 16).map((x, i, b) => i < 12 ? .5 * x + .25 * b[(i + 11) % 12] + .25 * b[(i + 1) % 12] : .6 * x + .2 * (i > 12 ? b[i - 1] : x) + .2 * (i < 15 ? b[i + 1] : x));   // 조명이 조금 달라도 같은 색으로 보게 번지게 한다
-const near2 = (a, b) => { const x = blur(a), y = blur(b); return x.reduce((s, v, i) => s + Math.sqrt(v * y[i]), 0); };
-const sq = x => x * x, lit = v => Math.log(v + .04);
-// 두 옷이 얼마나 다른가. 0이면 같은 옷이다. 그늘이나 노란 조명은 윗옷과 바지에 똑같이 영향을 주므로, 둘이 함께 바뀐 만큼은 너그럽게 본다. 숫자는 _test/wear-score.mjs로 재서 정했다
-function gap(a, b) {
-  if (!a?.top || !b?.top) return 99;
-  const t = [16, 17].map(i => a.top[i] - b.top[i]), v = lit(a.top[18]) - lit(b.top[18]), h = 1 - near2(a.top, b.top), E = .08, C = .1, L = .18, X = .7;
-  if (!a.leg || !b.leg) return (sq(t[0]) + sq(t[1])) / (E * E + C * C) + v * v / (L * L + X * X) + h / .12;
-  const l = [16, 17].map(i => a.leg[i] - b.leg[i]), w = lit(a.leg[18]) - lit(b.leg[18]), two = (x, y, s, k) => sq(x - y) / (2 * s * s) + sq(x + y) / (2 * s * s + 4 * k * k);
-  return two(t[0], l[0], E, C) + two(t[1], l[1], E, C) + two(v, w, L, X) + (h + .5 * (1 - near2(a.leg, b.leg))) / .12;
-}
-const far = (sig, id) => Math.min(...['f', 'b'].map(k => gap(sig, cloth.get(id)?.[k])));   // 앞모습과 뒷모습 가운데 더 닮은 쪽
 const apart = (a, b) => { const x = cloth.get(a), y = cloth.get(b); return x && y ? Math.min(gap(x.f, y.f), gap(x.b, y.b), gap(x.f, y.b), gap(x.b, y.f)) : 99; };
 const facing = id => { const i = info.get(id); if (heading === null || i?.h == null || Date.now() - i.at > 1600) return false; const d = Math.abs(((i.h - heading) % 360 + 540) % 360 - 180); return d > 145; };   // 서로 마주 보고 있나
-function identify(sig) {                              // 사람마다 가능성을 매기고, 어느 편인지 80% 넘게 확실할 때만 그 편에서 가장 닮은 사람으로 본다
-  const c = players.filter(p => p.id !== me).map(p => ({p, d: far(sig, p.id)})).sort((a, b) => a.d - b.d); window.lastPick = c.map(x => [x.p.n, +x.d.toFixed(1)]);
-  if (!c.length || c[0].d > 14) return null;          // 참가자 누구와도 비슷하지 않다
+function identify(sig) {                              // 사람마다 가능성을 매기고, 어느 편인지 85% 넘게 확실할 때만 그 편에서 가장 닮은 사람으로 본다
+  const c = players.filter(p => p.id !== me).map(p => ({p, d: far(sig, cloth.get(p.id))})).sort((a, b) => a.d - b.d); window.lastPick = c.map(x => [x.p.n, +x.d.toFixed(1)]);
+  if (!c.length || c[0].d > STRANGER) return null;          // 참가자 누구와도 비슷하지 않다
   const kind = p => hp[p.id] > 0 ? p.t : 'down', sum = {}; let all = 0;
-  for (const x of c) { x.w = Math.exp((c[0].d - x.d) / 2) * (facing(x.p.id) ? 5 : 1) * (hp[x.p.id] > 0 ? 1 : .3); all += x.w; const k = kind(x.p); sum[k] = (sum[k] || 0) + x.w; }   // 마주 보고 있으면 더, 이미 쓰러졌으면 덜
-  const k = Object.keys(sum).find(k => sum[k] / all > .8); return k ? c.filter(x => kind(x.p) === k).sort((a, b) => b.w - a.w)[0].p : null;
+  for (const x of c) { x.w = Math.exp((c[0].d - x.d) / 2) * (facing(x.p.id) ? 7 : 1) * (hp[x.p.id] > 0 ? 1 : .3); all += x.w; const k = kind(x.p); sum[k] = (sum[k] || 0) + x.w; }   // 마주 보고 있으면 더, 이미 쓰러졌으면 덜
+  const k = Object.keys(sum).find(k => sum[k] / all > .85); return k ? c.filter(x => kind(x.p) === k).sort((a, b) => b.w - a.w)[0].p : null;
 }
 let grouped = ''; const sides = () => players.map(p => p.id + p.t).join();
 function group() {                                     // 비슷한 옷끼리 같은 편으로: 반씩 나누는 모든 방법 가운데 서로 다른 편끼리 가장 덜 닮은 것
@@ -324,61 +314,23 @@ addEventListener('deviceorientationabsolute', e => {  // 폰 뒤 카메라가 �
   if (Math.hypot(x, y) > .3) heading = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
 });
 
-/* ---------- 카메라와 사람 찾기 ---------- */
-async function camera() {
-  if (stream?.active) return;
-  if (!navigator.mediaDevices?.getUserMedia) throw Error('no-camera');
-  stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}});
-  $('cam').srcObject = stream; await $('cam').play().catch(() => {}); camReady = true;
-  stream.getVideoTracks()[0].onended = () => { camReady = false; if (phase === 'lobby') lobby(); if (!document.hidden) setTimeout(revive, 400); };
-}
-let reviving = false;
-async function revive() {                              // 다른 앱에 다녀오거나 전화가 와서 카메라가 끊기면 다시 켠다
-  if (phase === 'home' || phase === 'opening' || stream?.active || reviving) return; reviving = true;
-  try { await camera(); tip(''); } catch { tip('카메라가 꺼졌어요. 나갔다가 다시 들어와 주세요', 0); } finally { reviving = false; }
-  if (phase === 'home') { stream?.getTracks().forEach(t => t.stop()); stream = null; camReady = false; } else if (phase === 'lobby') lobby();
-}
-const asks = new Map(); let askNo = 0, aiError = '';
-function brain() {
-  if (worker) return;
-  worker = new Worker('detect.js', {type: 'module'});
-  worker.onmessage = ({data}) => {
-    if (data.ready) { aiReady = true; if (phase === 'lobby') lobby(); aimLoop(); return; }
-    if (data.id) { asks.get(data.id)?.(data.hit || null); asks.delete(data.id); return; }
-    if (data.error) fail();
-  };
-  worker.onerror = fail;
-}
-function fail() { if (aiReady) return; worker?.terminate(); worker = null; aiError = '사람 찾기 준비가 안 됐어요. 인터넷을 확인하고 ' + (app ? '앱을 껐다 켜 주세요.' : '새로고침해 주세요.'); phase === 'play' ? tip(aiError, 0) : leave(aiError); }
-// 사람 찾기가 4초 안에 답하지 않으면 못 찾은 것으로 친다. 느린 폰에서 단추가 멈춘 채로 남지 않게 한다
-const look = sig => Promise.race([see(sig), new Promise(r => setTimeout(r, 4000, null))]);
-async function see(sig) {
-  const v = $('cam'), w = v.videoWidth, h = v.videoHeight; if (!aiReady || !w || v.readyState < 2) return null;
-  const s = Math.min(w, h), o = {resizeWidth: 320, resizeHeight: 320}, cut = k => createImageBitmap(v, Math.round((w - s * k) / 2), Math.round((h - s * k) / 2), Math.round(s * k), Math.round(s * k), o);
-  const [near, wide] = await Promise.all([cut(.5), cut(1)]), id = ++askNo;
-  return new Promise(r => { asks.set(id, r); worker.postMessage({id, near, wide, sig}, [near, wide]); });
-}
-let looping = false;
-async function aimLoop() {
-  if (looping) return; looping = true;
-  while (['play', 'count', 'scan'].includes(phase)) {
-    if (!document.hidden && !snapping && performance.now() - lastShot > 250) { const t = await look().catch(() => null), on = !!t && !t.close; $('play').classList.toggle('lock', on); $('scan').classList.toggle('seen', on); }
-    await new Promise(r => setTimeout(r, 110));
-  }
-  $('play').classList.remove('lock'); $('scan').classList.remove('seen'); looping = false;
-}
+/* ---------- 카메라와 사람 찾기 (eye.js) ---------- */
+const eye = new Eye($('cam'), {
+  phase: () => phase, say: tip, dead: t => phase === 'play' ? tip(t, 0) : leave(t),
+  state: () => { if (phase === 'lobby') lobby(); if (phase === 'scan') { $('cam2').srcObject = eye.stream; ask(eye.ai ? '' : '사람 찾기를 다시 켜고 있어요. 잠시만요'); } },
+  ready: () => { if (phase === 'lobby') lobby(); if (phase === 'scan') ask(); aim(); }
+}), log = eye.log;
+const aim = () => eye.watch(() => ['play', 'count', 'scan'].includes(phase), on => { $('play').classList.toggle('lock', on); $('scan').classList.toggle('seen', on); });
 
 /* ---------- 옷 기억하기: 명단에서 내 다음 사람을 내가 찍는다 ---------- */
 let snapping = false, target = '', side = 'f', half = null;
 const next = () => { const i = players.findIndex(p => p.id === me); return players.length > 1 && i >= 0 ? players[(i + 1) % players.length].id : ''; };
-function scan() { target = next(); if (!target) return; side = 'f'; half = null; phase = 'scan'; $('cam2').srcObject = stream; $('cam2').play().catch(() => {}); show('scan'); ask(); aimLoop(); }
-function ask(note) { $('scanBig').textContent = `${nm(target)}님의 ${side === 'f' ? '앞' : '뒷'}모습을 담으세요`; $('scanSay').textContent = note || (side === 'f' ? '머리부터 발까지 보이게, 세 걸음쯤 떨어져서 찍어요' : '뒤로 돌아 달라고 하세요'); }
+function scan() { target = next(); if (!target) return; side = 'f'; half = null; phase = 'scan'; $('cam2').srcObject = eye.stream; $('cam2').play().catch(() => {}); show('scan'); ask(); aim(); }
+function ask(note) { $('scanBig').textContent = `${nm(target)}님의 ${side === 'f' ? '앞' : '뒷'}모습을 담으세요`; $('scanSay').textContent = note || (side === 'f' ? '폰을 들고 겨누는 모습을, 세 걸음쯤 떨어져 머리부터 발까지 담아요' : '뒤로 돌아 달라고 하세요'); }
 async function snap() {
-  if (snapping || phase !== 'scan') return; snapping = true; $('snap').disabled = true; sound(); const got = [], until = performance.now() + 9000;
-  for (let i = 0; i < 9 && got.length < 5 && performance.now() < until; i++) { const t = await look(true).catch(() => null); if (t?.sig?.top && !t.close) got.push(t.sig); await new Promise(r => setTimeout(r, 120)); }
+  if (snapping || phase !== 'scan') return; snapping = true; $('snap').disabled = true; sound(); const s = await eye.snap(() => phase === 'scan');
   snapping = false; $('snap').disabled = false; if (phase !== 'scan') return;
-  if (got.length < 3) return ask('사람이 잘 안 보여요. 가운데에 맞추고 다시 눌러 주세요');
-  const mean = k => { const a = got.map(g => g[k]).filter(Boolean); return a.length < 3 ? null : a[0].map((_, i) => Math.round(a.reduce((s, x) => s + x[i], 0) / a.length * 1000) / 1000); }, s = {top: mean('top'), leg: mean('leg')};
+  if (!s) return ask('사람이 잘 안 보여요. 가운데에 맞추고 다시 눌러 주세요');
   sfx.hit(); buzz(60);
   if (side === 'f') { half = s; side = 'b'; return ask(); }
   cloth.set(target, {f: half, b: s}); mine.add(target); for (const p of players) if (p.id !== me) room.sure('cloth', {to: p.id, who: target, v: cloth.get(target)});
@@ -390,18 +342,19 @@ async function fire(x = innerWidth / 2, y = innerHeight * .72) {
   sound(); const now = performance.now();
   if (phase !== 'play' || loading || now - lastShot < 350) return;
   if (!ammo) { sfx.empty(); return reload(); }
-  lastShot = now; ammo--; hud(); sfx.shot(); buzz(25); pop($('beam')); ripple(x, y); taught++; teach(); const r = round;
+  eye.shotAt = lastShot = now; ammo--; log.shots++; hud(); sfx.shot(); buzz(25); pop($('beam')); ripple(x, y); taught++; teach(); const r = round;
   room.send('shot', {r}); if (!ammo) reload();
-  const t = await look(true).catch(() => null);
+  const t = await eye.look(true).catch(() => null);
   if (!t || phase !== 'play' || r !== round) return;
   if (t.close) return tip('너무 가까워요. 두 걸음 물러나세요');
   const p = t.sig?.top ? identify(t.sig) : null; window.lastWho = p ? p.n : '';
-  if (!p) return tip('누구인지 모르겠어요. 다시 쏘세요');
+  if (!p) { log.lost++; return tip('누구인지 모르겠어요. 다시 쏘세요'); }
+  log.odd.push(far(t.sig, cloth.get(p.id)));
   if (p.t === myTeam()) return tip(`우리 편 ${p.n}님이에요`);
   if (!hp[p.id]) return tip(`${p.n}님은 이미 쓰러졌어요`);
   $('mark').classList.toggle('head', !!t.head);
   if (Date.now() < (guard[p.id] || 0)) return pop($('mark'), '막힘');
-  guard[p.id] = Date.now() + GUARD; sfx.hit(); buzz([30, 40, 30]); pop($('mark'), `${p.n} ${t.head ? '머리 ' : ''}명중`); room.sure('hit', {to: p.id, r, d: t.head ? 2 : 1});
+  guard[p.id] = Date.now() + GUARD; log.hits++; if (t.head) log.heads++; sfx.hit(); buzz([30, 40, 30]); pop($('mark'), `${p.n} ${t.head ? '머리 ' : ''}명중`); room.sure('hit', {to: p.id, r, d: t.head ? 2 : 1});
 }
 function reload() { if (loading || ammo === CLIP || phase !== 'play') return; loading = setTimeout(() => { loading = 0; ammo = CLIP; sfx.load(); hud(); }, 1500); hud(); }
 const unload = () => { clearTimeout(loading); loading = 0; ammo = CLIP; };
@@ -409,15 +362,15 @@ const unload = () => { clearTimeout(loading); loading = 0; ammo = CLIP; };
 /* ---------- 판 진행: 방장 폰이 판을 정하고, 체력은 맞은 폰이 센다 ---------- */
 const all = (t, o) => { for (const p of players) if (p.id !== me) room.sure(t, {...o, to: p.id}); };       // 한 사람씩 받았는지 확인하며 보낸다
 function overlay(big, say = '', color = '', buttons = false) {
-  $('over').hidden = !big; $('over').className = color; $('overBig').textContent = big; $('overSay').textContent = say; $('again').hidden = !(buttons && host); $('overQuit').hidden = !buttons; $('overQuit').textContent = host ? '방으로 돌아가기' : '나가기';
+  $('over').hidden = !big; $('over').className = color; $('overBig').textContent = big; $('overSay').textContent = say; $('again').hidden = !(buttons && host); $('overQuit').hidden = !buttons; $('overQuit').textContent = host ? '방으로 돌아가기' : '나가기'; $('stat').hidden = true;
 }
 function startRound(first) {
   if (first) { wins = {blue: 0, orange: 0}; goal = +document.querySelector('[name=goal]:checked').value; }
   const m = {r: round + 1, sec: first ? 10 : 6, goal, wins, players}; all('start', m); begin(m);
 }
 function begin(m) {
-  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; players = m.players; hp = Object.fromEntries(players.map(p => [p.id, HP])); guard = {}; safeUntil = 0; unload(); quitArm = 0; $('clock').classList.remove('last'); $('how').hidden = true;
-  phase = 'count'; show('play'); hud(); tip(''); $('clock').textContent = ''; keepAwake(); aimLoop();
+  clearTimeout(nextTimer); clearInterval(countTimer); round = m.r; goal = m.goal; wins = m.wins; players = m.players; hp = Object.fromEntries(players.map(p => [p.id, HP])); guard = {}; safeUntil = 0; unload(); quitArm = 0; if (log.over) log.clear(); $('clock').classList.remove('last'); $('how').hidden = true;
+  phase = 'count'; show('play'); hud(); tip(''); $('clock').textContent = ''; keepAwake(); aim();
   let n = m.sec; const step = () => {
     if (n > 0) { overlay(String(n), n > 6 ? '편끼리 모여 서로 열 걸음 떨어지세요' : `우리는 ${ko[myTeam()]} 팀. ${round}번째 판`, myTeam()); sfx.beep(); n--; return; }
     clearInterval(countTimer); overlay(''); phase = 'play'; endAt = Date.now() + ROUND * 1000; sfx.go(); buzz(200); $('mark').classList.remove('head'); pop($('mark'), '시작'); teach();
@@ -439,7 +392,7 @@ function finish(w) {                                   // 방장 폰에서만 �
 function ended(m) {
   if (m.r !== round || phase === 'over') return; phase = 'over'; wins = m.wins; clearInterval(countTimer); unload(); hud(); $('clock').textContent = '';
   const t = myTeam(), good = m.w === t, done = Math.max(wins.blue, wins.orange) >= goal, s = `${ko[t]} ${wins[t]} : ${wins[other[t]]} ${ko[other[t]]}`;
-  overlay(!m.w ? '비김' : done ? (good ? '승리' : '패배') : good ? '이겼다' : '졌다', done ? s + (host ? '' : '. 방장이 다시 시작할 수 있어요') : s + '. 곧 다음 판이 시작돼요', m.w || '', done);
+  overlay(!m.w ? '비김' : done ? (good ? '승리' : '패배') : good ? '이겼다' : '졌다', done ? s + (host ? '' : '. 방장이 다시 시작할 수 있어요') : s + '. 곧 다음 판이 시작돼요', m.w || '', done); if (done) { log.over = true; log.show($('stat'), '누구인지 모름'); }
   m.w && (good ? sfx.win : sfx.lose)(); buzz(good ? [80, 60, 80, 60, 200] : 400);
   if (host && !done) nextTimer = setTimeout(() => startRound(false), 6000);
 }
@@ -489,7 +442,7 @@ function gone(id) {
   if (phase === 'play' || phase === 'down' || phase === 'count') { if (phase !== 'count') { all('hp', {r: round, who: id, hp: 0}); setHp(id, 0); return; } }
   players = players.filter(p => p.id !== id); cloth.delete(id); roster(); all('back', {}); toLobby(); $('lobTitle').textContent = `${n}님이 나갔어요`;
 }
-const beat = () => { if (!room) return; if (host) roster(); if (who(me)) room.send('st', {r: round, hp: busy() ? hp[me] : undefined, ready: aiReady && camReady, has: [...cloth.keys()]}); else if (!host) room.send('join', {n: myName}); };
+const beat = () => { if (!room) return; if (host) roster(); if (who(me)) room.send('st', {r: round, hp: busy() ? hp[me] : undefined, ready: eye.ai && eye.cam, has: [...cloth.keys()]}); else if (!host) room.send('join', {n: myName}); };
 setInterval(() => {
   beat(); if (!room) return; const now = Date.now();
   for (const p of players) if (p.id !== me && info.get(p.id)?.at && now - info.get(p.id).at > 12000) { if (host && (hp[p.id] || !busy())) gone(p.id); else if (p.id === hostId && busy()) tip('방장 폰과 연결이 끊겼어요. 기다리는 중', 0); }
@@ -497,7 +450,7 @@ setInterval(() => {
 }, 1500);
 function toLobby() { clearTimeout(nextTimer); clearInterval(countTimer); phase = 'lobby'; overlay(''); tip(''); show('lobby'); lobby(); }
 function lobby() {
-  if (!room) return; const n = players.length, full = n >= MAX, meOk = camReady && aiReady && netUp;
+  if (!room) return; const n = players.length, full = n >= MAX, meOk = eye.cam && eye.ai && netUp;
   $('ticket').hidden = $('share').hidden = !host || full; $('pick').hidden = $('go').hidden = !host;
   $('lobTitle').textContent = !n ? `${code}번 방을 찾는 중` : host ? (n < 2 ? '친구를 부르세요' : `${n}명 모였어요`) : '방장을 기다려요';
   $('people').classList.toggle('many', n > 4);
@@ -511,15 +464,15 @@ function lobby() {
   const both = ['blue', 'orange'].every(t => players.some(p => p.t === t)), clothes = n > 1 && players.every(p => known(p.id)), synced = players.every(p => p.id === me ? meOk : info.get(p.id)?.ready && players.every(q => info.get(p.id).has?.includes(q.id)));
   $('group').hidden = !(host && clothes && n > 2) || grouped === sides();
   $('go').disabled = !(both && clothes && synced);
-  $('hint').textContent = !meOk ? (!camReady ? '카메라를 켜는 중이에요.' : !aiReady ? '사람 찾기를 준비하고 있어요.' : '인터넷에 연결하고 있어요.') : n < 2 ? '2명부터 10명까지 할 수 있어요.' : !both ? '한 편에 몰려 있어요. 이름을 눌러 편을 바꾸세요.' : !clothes && known(id) ? `다른 사람이 찍기를 기다려요. 남은 사람: ${players.filter(p => !known(p.id)).map(p => p.n).join(', ')}` : !clothes ? `폰이 서로를 알아보게 한 사람씩 찍어 두세요. 나는 ${nm(id)}님을 찍으면 돼요.` : !synced ? '다른 폰이 준비되기를 기다려요.' : host ? '준비가 끝났어요. 이름을 누르면 편이 바뀌어요.' : '준비가 끝났어요. 방장이 시작해요.';
+  $('hint').textContent = !meOk ? (!eye.cam ? '카메라를 켜는 중이에요.' : !eye.ai ? '사람 찾기를 준비하고 있어요.' : '인터넷에 연결하고 있어요.') : n < 2 ? '2명부터 10명까지 할 수 있어요.' : !both ? '한 편에 몰려 있어요. 이름을 눌러 편을 바꾸세요.' : !clothes && known(id) ? `다른 사람이 찍기를 기다려요. 남은 사람: ${players.filter(p => !known(p.id)).map(p => p.n).join(', ')}` : !clothes ? `폰이 서로를 알아보게 한 사람씩 찍어 두세요. 나는 ${nm(id)}님을 찍으면 돼요.` : !synced ? '다른 폰이 준비되기를 기다려요.' : host ? '준비가 끝났어요. 이름을 누르면 편이 바뀌어요.' : '준비가 끝났어요. 방장이 시작해요.';
 }
 
 let myName = '';
 async function enter(c, asHost) {
   sound(); if (phase !== 'home') return; myName = $('name').value.trim().slice(0, 6); if (!myName) { say('이름을 먼저 넣어 주세요.'); return $('name').focus(); }
   phase = 'opening'; say('사람을 찾으려면 카메라가 꼭 필요해요. 화면은 저장하거나 보내지 않아요. 허용을 눌러 주세요.');
-  try { await camera(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
-  brain(); host = asHost; code = c; round = 0; hp = {}; players = []; cloth.clear(); mine.clear(); info.clear(); wins = {blue: 0, orange: 0}; hostId = ''; phase = 'lobby'; say(''); trap();
+  try { await eye.open(); } catch (e) { phase = 'home'; return say(camHelp(e)); }
+  eye.start(); log.clear(); host = asHost; code = c; round = 0; hp = {}; players = []; cloth.clear(); mine.clear(); info.clear(); wins = {blue: 0, orange: 0}; hostId = ''; phase = 'lobby'; say(''); trap();
   $('roomNo').textContent = code.slice(0, 3) + ' ' + code.slice(3); const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
   room = new Room('team' + code, got, up => { netUp = up; if (up) beat(); if (phase === 'lobby') lobby(); }); me = room.me;   // 1:1 방과 섞이지 않게 앞에 team을 붙인다
   if (host) players = [{id: me, n: myName, t: 'blue'}];
@@ -530,13 +483,13 @@ const say = t => { $('say').textContent = t; };
 const camHelp = e => e.name === 'NotAllowedError' ? app ? '카메라가 막혀 있어요. 폰 설정의 앱, 탕탕대결, 권한에서 카메라를 허용해 주세요.' : '카메라가 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 카메라를 허용해 주세요.' : e.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '이 화면에서는 카메라를 켤 수 없어요. 크롬에서 열어 주세요.';
 function leave(why = '') {
   clearTimeout(nextTimer); clearInterval(countTimer); if (room) { if (who(me)) room.send('bye'); room.close(); } room = null; players = []; cloth.clear(); mine.clear(); info.clear(); netUp = false; host = false; hostId = ''; phase = 'home';
-  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; camReady = false; $('cam').srcObject = $('cam2').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
+  eye.close(); $('cam2').srcObject = null; app?.game(false); wake?.release?.().catch(() => {}); wake = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); unload(); overlay(''); tip(''); show('home'); say(why); untrap();
 }
 
 /* ---------- 휴대폰 다루기 ---------- */
 async function keepAwake() { if (app) return app.game(true); try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); revive(); beat(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home' && phase !== 'opening') { keepAwake(); $('cam').play().catch(() => {}); eye.revive(); beat(); } });
 let trapped = false;
 function trap() { if (!trapped && !app) { trapped = true; history.pushState({game: 1}, ''); } }
 function untrap() { if (trapped) { trapped = false; history.back(); } }
